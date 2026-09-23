@@ -101,7 +101,14 @@ def _render_heatmap_overlay(img_np, heatmap, target_box_norm, target_cls_name, o
     H, W, _ = img_np.shape
     x1, y1, x2, y2 = [int(v * d) for v, d in zip(target_box_norm, [W, H, W, H])]
 
-    colormap = cm.get_cmap(SALIENCY_COLORMAP)
+    # Matplotlib >= 3.9 removed cm.get_cmap; keep a fallback for older versions.
+    try:
+        colormap = plt.colormaps.get_cmap(SALIENCY_COLORMAP)
+    except (AttributeError, TypeError):
+        try:
+            colormap = cm.get_cmap(SALIENCY_COLORMAP)
+        except AttributeError:
+            colormap = plt.get_cmap(SALIENCY_COLORMAP)
     heatmap_rgba = colormap(heatmap)  # HxWx4 float
     heatmap_rgb = (heatmap_rgba[:, :, :3] * 255).astype(np.uint8)
 
