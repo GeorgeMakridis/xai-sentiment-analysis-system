@@ -1162,6 +1162,145 @@ def xai_uc2_lime():
         return jsonify({"error": str(e)}), 500
 
 
+# ── UC3: Telecom (Edge User Allocation) ───────────────────────────────────
+
+@app.route("/api/xai/uc3/datasets")
+@login_required
+def xai_uc3_list_datasets():
+    """List UC3 dataset folders under datasets/ in uc3-telecom."""
+    try:
+        resp = requests.get(f"{XAI_API_URL}/uc3/datasets", timeout=15)
+        if resp.status_code == 200:
+            return jsonify(resp.json())
+        return jsonify({"datasets": [], "error": resp.text}), resp.status_code
+    except Exception as e:
+        logger.warning("UC3 dataset listing failed: %s", e)
+        return jsonify({"datasets": [], "error": str(e)})
+
+
+@app.route("/api/xai/uc3/datasets/<dataset>/instances")
+@login_required
+def xai_uc3_list_instances(dataset):
+    """List instance folders under datasets/<dataset>/."""
+    try:
+        resp = requests.get(
+            f"{XAI_API_URL}/uc3/datasets/{dataset}/instances",
+            timeout=15,
+        )
+        if resp.status_code == 200:
+            return jsonify(resp.json())
+        return jsonify({"instances": [], "error": resp.text}), resp.status_code
+    except Exception as e:
+        logger.warning("UC3 instance listing failed: %s", e)
+        return jsonify({"instances": [], "error": str(e)})
+
+
+@app.route("/api/xai/uc3/plot")
+@login_required
+def xai_uc3_plot():
+    """Proxy a PNG from RustFS/MinIO given a minio:// or bucket/key ref."""
+    try:
+        from minio import Minio
+        import base64 as b64
+
+        ref = request.args.get("ref", "")
+        if not ref:
+            return jsonify({"error": "Missing ref"}), 400
+        if ref.startswith("minio://"):
+            bucket, _, key = ref[len("minio://"):].partition("/")
+        elif "/" in ref:
+            bucket, _, key = ref.partition("/")
+        else:
+            return jsonify({"error": "Invalid ref"}), 400
+
+        endpoint = os.environ.get("RESTFS_ENDPOINT", "rustfs.extra-brain.unparallel.pt")
+        access_key = os.environ.get("RESTFS_ACCESS_KEY", "")
+        secret_key = os.environ.get("RESTFS_SECRET_KEY", "")
+        secure = os.environ.get("RESTFS_SECURE", "true").lower() == "true"
+        client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+        resp = client.get_object(bucket, key)
+        data = resp.read()
+        resp.close()
+        resp.release_conn()
+        return jsonify({
+            "image": b64.b64encode(data).decode("ascii"),
+            "content_type": "image/png",
+            "ref": f"minio://{bucket}/{key}",
+        })
+    except Exception as e:
+        logger.exception("UC3 plot fetch failed")
+        return jsonify({"error": str(e)}), 500
+
+
+def _proxy_uc3(path: str, timeout: int = 180):
+    """Forward UC3 body as-is (instance_ref / dataset_ref / ue_id)."""
+    try:
+        data = dict(request.json or {})
+        # Strip fields the UC3 schemas do not accept
+        data.pop("user_id", None)
+        resp = requests.post(f"{XAI_API_URL}{path}", json=data, timeout=timeout)
+        try:
+            body = resp.json()
+        except Exception:
+            body = {"error": resp.text}
+        if resp.status_code >= 400:
+            detail = body.get("detail") if isinstance(body, dict) else None
+            if detail and isinstance(body, dict) and "error" not in body:
+                body = {**body, "error": detail}
+            return jsonify(body), resp.status_code
+
+        result = body.get("result", {}) if isinstance(body, dict) else {}
+        method = path.rsplit("/", 1)[-1]
+        text_blob = ""
+        if isinstance(result, dict):
+            text_obj = result.get("text") or {}
+            if isinstance(text_obj, dict):
+                text_blob = " ".join(str(v) for v in text_obj.values() if v)[:800]
+            elif isinstance(result.get("summary"), dict):
+                text_blob = f"served={result['summary'].get('n_served')}/{result['summary'].get('n_ues')}"
+        storage_ref = body.get("storage_ref", "") if isinstance(body, dict) else ""
+        label = data.get("instance_ref") or data.get("dataset_ref") or ""
+        _index_xai_for_chatbot(
+            plot_type=f"uc3_{method}",
+            title=f"UC3 {method.upper()} — {label}",
+            summary_text=(
+                f"UC3 telecom explainability ({method}). "
+                f"Ref: {label}. UE: {data.get('ue_id', '')}. "
+                f"{text_blob} "
+                f"Result stored at: {storage_ref}."
+            ),
+            extra_data={
+                "method": method,
+                "instance_ref": data.get("instance_ref", ""),
+                "dataset_ref": data.get("dataset_ref", ""),
+                "ue_id": data.get("ue_id", ""),
+                "storage_ref": storage_ref,
+            },
+        )
+        return jsonify(body)
+    except Exception as e:
+        logger.exception("UC3 %s failed", path)
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/xai/uc3/ue", methods=["POST"])
+@login_required
+def xai_uc3_ue():
+    return _proxy_uc3("/uc3/ue")
+
+
+@app.route("/api/xai/uc3/instance", methods=["POST"])
+@login_required
+def xai_uc3_instance():
+    return _proxy_uc3("/uc3/instance")
+
+
+@app.route("/api/xai/uc3/global", methods=["POST"])
+@login_required
+def xai_uc3_global():
+    return _proxy_uc3("/uc3/global", timeout=300)
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────
 
 def _parse_minio_ref(ref: str):

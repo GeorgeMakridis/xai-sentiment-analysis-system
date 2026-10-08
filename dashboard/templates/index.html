@@ -1298,9 +1298,10 @@
                 </div>
 
                 <!-- UC tabs (hidden when data type is clearly text vs image) -->
-                <div id="xaiSubTabRow" style="display:flex; gap:8px; margin-bottom:16px;">
+                <div id="xaiSubTabRow" style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
                     <button id="tabUC1" onclick="switchXAITab('uc1')" class="action-btn" style="padding:8px 20px; font-size:0.85rem;">🖼️ UC1 — Vision</button>
                     <button id="tabUC2" onclick="switchXAITab('uc2')" class="action-btn" style="padding:8px 20px; font-size:0.85rem;">📝 UC2 — NLP</button>
+                    <button id="tabUC3" onclick="switchXAITab('uc3')" class="action-btn" style="padding:8px 20px; font-size:0.85rem;">📡 UC3 — Telecom</button>
                 </div>
 
                 <!-- ── UC1 Panel ── -->
@@ -1403,6 +1404,52 @@
                     </div>
                 </div>
 
+                <!-- ── UC3 Panel (telecom / EUA — reads solutions from uc3-telecom) ── -->
+                <div id="panelUC3" style="display:none;">
+                    <p style="font-size:0.85rem; color:#555; margin:0 0 12px 0;">
+                        Edge User Allocation explainability. Data layout:
+                        <code>uc3-telecom/datasets/&lt;dataset&gt;/&lt;instance&gt;/</code>
+                        (three CSVs per instance). No model API — plots are PNGs in storage.
+                    </p>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:12px;">
+                        <div>
+                            <label style="font-weight:600; font-size:0.85rem;">Dataset</label>
+                            <select id="uc3DatasetSelect" onchange="onUC3DatasetChange()" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc; margin-top:4px;">
+                                <option value="">-- load datasets --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-weight:600; font-size:0.85rem;">Instance</label>
+                            <select id="uc3InstanceSelect" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc; margin-top:4px;">
+                                <option value="">-- select dataset first --</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
+                        <button onclick="runUC3Global()" class="action-btn" style="padding:10px 16px; font-size:0.85rem; background:#8e44ad; color:#fff;">🌐 Dataset overview</button>
+                        <button onclick="runUC3Instance()" class="action-btn" style="padding:10px 16px; font-size:0.85rem; background:#2E75B6; color:#fff;">📦 Analyse instance</button>
+                    </div>
+                    <div id="uc3Meta" style="font-size:0.8rem; color:#666; margin-bottom:8px;"></div>
+                    <div id="uc3Metrics" style="display:none; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px;"></div>
+                    <div id="uc3Results" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;"></div>
+                    <div id="uc3Text" style="margin-top:12px;"></div>
+                    <div id="uc3UeSection" style="display:none; margin-top:20px; padding-top:16px; border-top:1px solid #ddd;">
+                        <h4 style="margin:0 0 10px 0;">Explain one UE</h4>
+                        <div style="display:grid; grid-template-columns:1fr 2fr auto; gap:10px; margin-bottom:12px; align-items:end;">
+                            <div>
+                                <label style="font-size:0.75rem; font-weight:600;">Filter</label>
+                                <select id="uc3UeFilter" onchange="fillUC3UeSelect()" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc;"></select>
+                            </div>
+                            <div>
+                                <label style="font-size:0.75rem; font-weight:600;">UE</label>
+                                <select id="uc3UeSelect" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc;"></select>
+                            </div>
+                            <button onclick="runUC3Ue()" class="action-btn" style="padding:10px 16px; font-size:0.85rem; background:#16a085; color:#fff;">👤 Explain UE</button>
+                        </div>
+                        <div id="uc3UeResult"></div>
+                    </div>
+                </div>
+
                 <div id="xaiSpinner" style="display:none; text-align:center; padding:20px;">
                     <div style="display:inline-block; width:24px; height:24px; border:3px solid #2E75B6; border-top-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite;"></div>
                     <span style="margin-left:8px; color:#555;" id="xaiSpinnerText">Processing...</span>
@@ -1457,21 +1504,24 @@
         }
 
         function showPerSampleMessage(msg) {
-            hideXAISubTabs();
             const p1 = document.getElementById('panelUC1');
             const p2 = document.getElementById('panelUC2');
+            const p3 = document.getElementById('panelUC3');
             if (p1) p1.style.display = 'none';
             if (p2) p2.style.display = 'none';
+            if (p3) p3.style.display = 'none';
             let msgDiv = document.getElementById('xaiNoDataMsg');
             if (!msgDiv) {
                 msgDiv = document.createElement('div');
                 msgDiv.id = 'xaiNoDataMsg';
-                msgDiv.style.cssText = 'text-align:center; padding:60px 20px; color:#666; font-size:1rem;';
+                msgDiv.style.cssText = 'text-align:center; padding:40px 20px; color:#666; font-size:1rem;';
                 const panel = document.getElementById('panelPerSample');
                 if (panel) panel.prepend(msgDiv);
             }
-            msgDiv.innerHTML = '<h3 style="color:#44546A;">🔬 Per-Sample Explainability</h3><p>' + msg + '</p>';
+            msgDiv.innerHTML = '<h3 style="color:#44546A;">🔬 Per-Sample Explainability</h3><p>' + msg + '</p>'
+                + '<p style="margin-top:12px;">Or open <strong>UC3 — Telecom</strong> (uses MinIO/RustFS instances, no upload required).</p>';
             msgDiv.style.display = 'block';
+            showXAISubTabs();
         }
 
         function switchMainTab(tab) {
@@ -1491,8 +1541,10 @@
             }
             if (tab === 'persample') {
                 loadXAIModels();
+                showXAISubTabs();
                 if (typeof uploadedData === 'undefined' || !uploadedData) {
-                    showPerSampleMessage('Please upload or select a dataset first using the sidebar.');
+                    showPerSampleMessage('Upload or select a dataset for UC1/UC2, or use UC3 with preloaded telecom instances.');
+                    switchXAITab('uc3');
                     return;
                 }
                 const msgDiv = document.getElementById('xaiNoDataMsg');
@@ -1502,13 +1554,10 @@
                     try { dataType = getSelectedDataType(); } catch (e) {}
                 }
                 if (dataType === 'image') {
-                    hideXAISubTabs();
                     switchXAITab('uc1');
                 } else if (dataType === 'text' || dataType === 'sentiment') {
-                    hideXAISubTabs();
                     switchXAITab('uc2');
                 } else {
-                    showXAISubTabs();
                     switchXAITab('uc2');
                 }
             }
@@ -1516,15 +1565,24 @@
 
         function switchXAITab(tab) {
             const msgDiv = document.getElementById('xaiNoDataMsg');
-            if (msgDiv) msgDiv.style.display = 'none';
+            if (msgDiv && tab !== 'uc3') msgDiv.style.display = 'none';
+            if (tab === 'uc3' && msgDiv) msgDiv.style.display = 'none';
             document.getElementById('panelUC1').style.display = tab === 'uc1' ? 'block' : 'none';
             document.getElementById('panelUC2').style.display = tab === 'uc2' ? 'block' : 'none';
+            const p3 = document.getElementById('panelUC3');
+            if (p3) p3.style.display = tab === 'uc3' ? 'block' : 'none';
             document.getElementById('tabUC1').style.background = tab === 'uc1' ? '#2E75B6' : '';
             document.getElementById('tabUC1').style.color = tab === 'uc1' ? '#fff' : '';
             document.getElementById('tabUC2').style.background = tab === 'uc2' ? '#2E75B6' : '';
             document.getElementById('tabUC2').style.color = tab === 'uc2' ? '#fff' : '';
+            const t3 = document.getElementById('tabUC3');
+            if (t3) {
+                t3.style.background = tab === 'uc3' ? '#2E75B6' : '';
+                t3.style.color = tab === 'uc3' ? '#fff' : '';
+            }
             if (tab === 'uc1') loadUC1Images();
             if (tab === 'uc2') loadUC2Samples();
+            if (tab === 'uc3') loadUC3Instances();
         }
 
         function loadXAIModels() {
@@ -1799,6 +1857,279 @@
                 renderWordScores(document.getElementById('uc2LimeResult'), res.word_scores || [], 'LIME — ' + (res.target_class || ''), text);
             })
             .catch(function(e) { hideXAISpinner(); alert('LIME failed: ' + e.message); });
+        }
+
+        // ── UC3 ──
+        const UC3_BUCKET = 'uc3-telecom';
+        let uc3LastInstanceResult = null;
+
+        function uc3DatasetRef(dataset) {
+            return 'minio://' + UC3_BUCKET + '/datasets/' + dataset;
+        }
+        function uc3InstanceRef(dataset, instance) {
+            return 'minio://' + UC3_BUCKET + '/datasets/' + dataset + '/' + instance;
+        }
+
+        function loadUC3Instances() {
+            loadUC3Datasets();
+        }
+
+        function loadUC3Datasets() {
+            const sel = document.getElementById('uc3DatasetSelect');
+            if (!sel) return;
+            sel.innerHTML = '<option value="">Loading...</option>';
+            fetch('/api/xai/uc3/datasets')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    const datasets = data.datasets || [];
+                    sel.innerHTML = '';
+                    if (!datasets.length) {
+                        sel.innerHTML = '<option value="">No datasets — seed uc3-telecom/datasets/…</option>';
+                        document.getElementById('uc3Meta').textContent = data.error || 'Bucket empty or unreachable.';
+                        return;
+                    }
+                    datasets.forEach(function(id) {
+                        const opt = document.createElement('option');
+                        opt.value = id;
+                        opt.textContent = id;
+                        sel.appendChild(opt);
+                    });
+                    document.getElementById('uc3Meta').textContent = 'Bucket: ' + (data.bucket || UC3_BUCKET);
+                    onUC3DatasetChange();
+                })
+                .catch(function(e) {
+                    sel.innerHTML = '<option value="">Failed to load</option>';
+                    document.getElementById('uc3Meta').textContent = e.message;
+                });
+        }
+
+        function onUC3DatasetChange() {
+            const dataset = document.getElementById('uc3DatasetSelect').value;
+            const sel = document.getElementById('uc3InstanceSelect');
+            if (!dataset) {
+                sel.innerHTML = '<option value="">-- select dataset first --</option>';
+                return;
+            }
+            sel.innerHTML = '<option value="">Loading...</option>';
+            fetch('/api/xai/uc3/datasets/' + encodeURIComponent(dataset) + '/instances')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    const instances = data.instances || [];
+                    sel.innerHTML = '';
+                    if (!instances.length) {
+                        sel.innerHTML = '<option value="">No instances in this dataset</option>';
+                        return;
+                    }
+                    instances.forEach(function(id) {
+                        const opt = document.createElement('option');
+                        opt.value = id;
+                        opt.textContent = id;
+                        sel.appendChild(opt);
+                    });
+                })
+                .catch(function(e) {
+                    sel.innerHTML = '<option value="">Failed</option>';
+                    document.getElementById('uc3Meta').textContent = e.message;
+                });
+        }
+
+        function showUC3PlotCard(box, title, ref) {
+            const card = document.createElement('div');
+            card.style.cssText = 'border:1px solid #eee; border-radius:8px; padding:8px; background:#fafafa; min-height:160px;';
+            card.innerHTML = '<h4 style="margin:0 0 8px 0; font-size:0.9rem;">' + title + '</h4><div class="uc3-img">Loading…</div>';
+            box.appendChild(card);
+            const imgHost = card.querySelector('.uc3-img');
+            fetch('/api/xai/uc3/plot?ref=' + encodeURIComponent(ref))
+                .then(function(r) { return r.json(); })
+                .then(function(j) {
+                    if (j.error) {
+                        imgHost.innerHTML = '<span style="color:#c0392b; font-size:0.8rem;">' + j.error + '</span>';
+                        return;
+                    }
+                    imgHost.innerHTML = '<img src="data:image/png;base64,' + j.image + '" style="max-width:100%; border-radius:6px;" />';
+                })
+                .catch(function(e) {
+                    imgHost.innerHTML = '<span style="color:#c0392b;">' + e.message + '</span>';
+                });
+        }
+
+        function setUC3Metrics(items) {
+            const el = document.getElementById('uc3Metrics');
+            el.style.display = 'grid';
+            el.innerHTML = items.map(function(it) {
+                return '<div style="background:#f8f9fa; border-radius:8px; padding:10px; text-align:center;">'
+                    + '<div style="font-size:0.7rem; color:#888;">' + it.label + '</div>'
+                    + '<div style="font-size:1.1rem; font-weight:700; color:#2E75B6;">' + it.value + '</div></div>';
+            }).join('');
+        }
+
+        function renderUC3TextBlocks(textObj) {
+            const host = document.getElementById('uc3Text');
+            if (!textObj || typeof textObj !== 'object') {
+                host.innerHTML = '';
+                return;
+            }
+            host.innerHTML = Object.keys(textObj).map(function(k) {
+                return '<details style="margin-bottom:8px;"><summary style="cursor:pointer; font-weight:600;">' + k + '</summary>'
+                    + '<pre style="white-space:pre-wrap; background:#f8f9fa; padding:10px; border-radius:6px; font-size:0.8rem;">'
+                    + String(textObj[k] || '') + '</pre></details>';
+            }).join('');
+        }
+
+        function fillUC3UeSelect() {
+            if (!uc3LastInstanceResult || !uc3LastInstanceResult.summary) return;
+            const ues = uc3LastInstanceResult.summary.ues || [];
+            const filter = document.getElementById('uc3UeFilter').value || 'All';
+            const groups = {
+                'All': ues,
+                'Served': ues.filter(function(u) { return u.served; }),
+                'Unserved': ues.filter(function(u) { return !u.served; }),
+                'Not on nearest': ues.filter(function(u) { return u.served && !u.is_nearest; }),
+                'Critical': ues.filter(function(u) { return u.served && u.fragility_level === 'CRITICAL'; }),
+            };
+            const list = groups[filter] || ues;
+            const sel = document.getElementById('uc3UeSelect');
+            sel.innerHTML = '';
+            list.forEach(function(u) {
+                const opt = document.createElement('option');
+                opt.value = u.ue_id;
+                opt.textContent = u.served
+                    ? ('UE ' + u.ue_id + ' — S' + u.server + ' · ' + u.fragility_level)
+                    : ('UE ' + u.ue_id + ' — unserved · ' + (u.reason || ''));
+                sel.appendChild(opt);
+            });
+        }
+
+        function setupUC3UePicker(result) {
+            uc3LastInstanceResult = result;
+            const section = document.getElementById('uc3UeSection');
+            section.style.display = 'block';
+            const filter = document.getElementById('uc3UeFilter');
+            filter.innerHTML = ['All','Served','Unserved','Not on nearest','Critical']
+                .map(function(g) { return '<option value="' + g + '">' + g + '</option>'; }).join('');
+            fillUC3UeSelect();
+        }
+
+        function runUC3Global() {
+            const dataset = document.getElementById('uc3DatasetSelect').value;
+            if (!dataset) return alert('Select a dataset first.');
+            document.getElementById('uc3UeSection').style.display = 'none';
+            showXAISpinner('Analysing every instance of the dataset…');
+            fetch('/api/xai/uc3/global', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ dataset_ref: uc3DatasetRef(dataset) })
+            })
+            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+            .then(function(res) {
+                hideXAISpinner();
+                if (!res.ok || res.body.error) {
+                    document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
+                        + (res.body.error || res.body.detail || 'Failed') + '</div>';
+                    return;
+                }
+                const result = res.body.result || {};
+                const n = result.nearest_stat && result.nearest_stat.average || {};
+                const g = result.greedy_stat && result.greedy_stat.average || {};
+                setUC3Metrics([
+                    { label: 'Instances', value: result.n_instances },
+                    { label: 'UEs served (avg)', value: (n.pct_served != null ? n.pct_served.toFixed(1) : '-') + '%' },
+                    { label: 'On nearest (avg)', value: (n.pct_nearest != null ? n.pct_nearest.toFixed(1) : '-') + '%' },
+                    { label: 'Critical (avg)', value: (n.pct_critical != null ? n.pct_critical.toFixed(1) : '-') + '%' },
+                    { label: 'Greedy match (avg)', value: (g.pct_matching != null ? g.pct_matching.toFixed(1) : '-') + '%' },
+                ]);
+                const box = document.getElementById('uc3Results');
+                box.innerHTML = '';
+                const plots = (result.plots) || {};
+                if (plots.nearest_stat) showUC3PlotCard(box, 'Nearest-stat', plots.nearest_stat);
+                if (plots.greedy_stat) showUC3PlotCard(box, 'Greedy-stat', plots.greedy_stat);
+                renderUC3TextBlocks(result.text);
+                document.getElementById('uc3Meta').textContent = 'storage_ref: ' + (res.body.storage_ref || '');
+            })
+            .catch(function(e) { hideXAISpinner(); alert('UC3 global failed: ' + e.message); });
+        }
+
+        function runUC3Instance() {
+            const dataset = document.getElementById('uc3DatasetSelect').value;
+            const instance = document.getElementById('uc3InstanceSelect').value;
+            if (!dataset || !instance) return alert('Select a dataset and instance.');
+            showXAISpinner('Analysing instance…');
+            fetch('/api/xai/uc3/instance', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ instance_ref: uc3InstanceRef(dataset, instance) })
+            })
+            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+            .then(function(res) {
+                hideXAISpinner();
+                if (!res.ok || res.body.error) {
+                    document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
+                        + (res.body.error || res.body.detail || 'Failed') + '</div>';
+                    return;
+                }
+                const result = res.body.result || {};
+                const summary = result.summary || {};
+                const solution = (result.overview && result.overview.solution) || {};
+                const nServers = (result.overview && result.overview.input && result.overview.input.n_servers) || '?';
+                const nearest = result.nearest_stat || {};
+                const greedy = result.greedy_stat || {};
+                setUC3Metrics([
+                    { label: 'UEs served', value: (summary.n_served || 0) + ' / ' + (summary.n_ues || 0) },
+                    { label: 'Active servers', value: (solution.n_active_servers || 0) + ' / ' + nServers },
+                    { label: 'On nearest', value: (nearest.pct_nearest != null ? nearest.pct_nearest.toFixed(1) : '-') + '%' },
+                    { label: 'Critical', value: (nearest.pct_critical != null ? nearest.pct_critical.toFixed(1) : '-') + '%' },
+                    { label: 'Greedy match', value: (greedy.pct_matching != null ? greedy.pct_matching.toFixed(1) : '-') + '%' },
+                ]);
+                const box = document.getElementById('uc3Results');
+                box.innerHTML = '';
+                const plots = result.plots || {};
+                if (plots.solution) showUC3PlotCard(box, 'Solution', plots.solution);
+                if (plots.input) showUC3PlotCard(box, 'Problem input', plots.input);
+                renderUC3TextBlocks(result.text);
+                document.getElementById('uc3Meta').textContent = 'storage_ref: ' + (res.body.storage_ref || '');
+                setupUC3UePicker(result);
+            })
+            .catch(function(e) { hideXAISpinner(); alert('UC3 instance failed: ' + e.message); });
+        }
+
+        function runUC3Ue() {
+            const dataset = document.getElementById('uc3DatasetSelect').value;
+            const instance = document.getElementById('uc3InstanceSelect').value;
+            const ueId = parseInt(document.getElementById('uc3UeSelect').value, 10);
+            if (!dataset || !instance || isNaN(ueId)) return alert('Select dataset, instance and UE.');
+            showXAISpinner('Explaining UE ' + ueId + '…');
+            fetch('/api/xai/uc3/ue', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ instance_ref: uc3InstanceRef(dataset, instance), ue_id: ueId })
+            })
+            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+            .then(function(res) {
+                hideXAISpinner();
+                const host = document.getElementById('uc3UeResult');
+                if (!res.ok || res.body.error) {
+                    host.innerHTML = '<div style="color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
+                        + (res.body.error || res.body.detail || 'Failed') + '</div>';
+                    return;
+                }
+                const result = res.body.result || {};
+                const text = result.text || {};
+                if (result.served) {
+                    const a = result.assignment || {};
+                    const f = result.fragility || {};
+                    host.innerHTML = '<div style="padding:12px;background:#f8f9fa;border-radius:8px;">'
+                        + '<div style="font-weight:700;margin-bottom:8px;">UE ' + result.ue_id + ' → S' + a.assigned_server
+                        + ' · fragility <span style="color:#c0392b;">' + (f.fragility_level || '') + '</span></div>'
+                        + '<h5>Why this server?</h5><pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.assignment || '') + '</pre>'
+                        + '<h5>How fragile?</h5><pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.fragility || '') + '</pre>'
+                        + '</div>';
+                } else {
+                    host.innerHTML = '<div style="padding:12px;background:#fdecea;border-radius:8px;">'
+                        + '<div style="font-weight:700;margin-bottom:8px;">UE ' + result.ue_id + ' — unserved</div>'
+                        + '<pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.rejection || '') + '</pre></div>';
+                }
+            })
+            .catch(function(e) { hideXAISpinner(); alert('UC3 UE failed: ' + e.message); });
         }
         </script>
 

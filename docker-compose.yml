@@ -86,6 +86,7 @@ services:
       - MODEL_API_URL=${MODEL_API_URL:-http://model_mock:8003}
       - UC1_BUCKET=${UC1_BUCKET:-uc1-robotics}
       - UC2_BUCKET=${UC2_BUCKET:-uc2-finance}
+      - UC3_BUCKET=${UC3_BUCKET:-uc3-telecom}
       - UC2_CSV_OBJECT=${UC2_CSV_OBJECT:-datasets/sentiment_annotated_with_texts.csv}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
@@ -172,6 +173,7 @@ services:
       - RESTFS_SECURE=${RESTFS_SECURE:-true}
       - UC1_BUCKET=${UC1_BUCKET:-uc1-robotics}
       - UC2_BUCKET=${UC2_BUCKET:-uc2-finance}
+      - UC3_BUCKET=${UC3_BUCKET:-uc3-telecom}
       - RESULTS_PREFIX=${RESULTS_PREFIX:-results}
     depends_on:
       - model_mock

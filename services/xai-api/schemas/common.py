@@ -41,3 +41,20 @@ class UC2LIMERequest(BaseModel):
     num_features: int = 10
     num_samples: int = 300
     user_id: str = "default"
+
+
+# --- UC3 (telecom / Edge User Allocation) ---
+# No model API — solution CSVs are read from MinIO/RustFS (uc3-telecom).
+# Plots are returned as storage refs to PNGs, not inline base64.
+
+class UC3UERequest(BaseModel):
+    instance_ref: str         # minio://uc3-telecom/datasets/final_dataset/i_1
+    ue_id: int                # UE to explain (Id column of user_data.csv)
+
+
+class UC3InstanceRequest(BaseModel):
+    instance_ref: str         # minio://uc3-telecom/datasets/final_dataset/i_1
+
+
+class UC3GlobalRequest(BaseModel):
+    dataset_ref: str          # minio://uc3-telecom/datasets/final_dataset

@@ -130,11 +130,14 @@ def predict_uc2(req: UC2Request):
     return UC2Response(predictions=predictions)
 
 
-# --- UC3: Placeholder ---
+# --- UC3: no model API (solutions are precomputed CSVs in uc3-telecom) ---
 
 @app.post("/predict/uc3")
 def predict_uc3():
-    raise HTTPException(status_code=501, detail="UC3 not implemented yet")
+    raise HTTPException(
+        status_code=501,
+        detail="UC3 does not use the model API — use xai-api /uc3/ue|/instance|/global",
+    )
 
 
 # --- Health ---
