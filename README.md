@@ -10,6 +10,7 @@ A comprehensive **Explainable AI (XAI) system** for financial sentiment analysis
 
 - **📊 Advanced Sentiment Analysis**: FinBERT-powered financial text analysis
 - **🔍 Explainable AI Visualizations**: LIME, Attention Analysis, Word Sentiment Associations
+- **🧠 BCPNN Intrinsic XAI**: explanations read from inside the BCPNN models (NERION / KTH methods: receptive fields, class evidence, margin reliability, VaR window evidence), optional — see [docs/INTRINSIC_XAI.md](docs/INTRINSIC_XAI.md)
 - **💬 Intelligent AI Assistant**: RAG-powered chat with context-aware responses
 - **🔐 User Authentication**: Secure multi-user system with data isolation
 - **📈 Data Statistics**: Comprehensive data insights and visualizations
@@ -97,6 +98,18 @@ LOG_LEVEL=INFO
 - **Dashboard**: Web interface (Port 3000)
 - **XAI Service**: Analysis engine (Port 8000)
 - **AI Assistant**: RAG chat system (Port 8001)
+- **BCPNN Intrinsic XAI** (`bxai`, optional profile `intrinsic`): NERION intrinsic methods (Port 8010)
+
+### BCPNN intrinsic XAI (optional)
+```bash
+# 1. Build the bxai image once (repo: extra-brain-intrinsic, next to this one)
+cd ../extra-brain-intrinsic && docker compose build backend && cd -
+# 2. In .env: BXAI_VOLUME=/path/to/xai-volume  and  BXAI_API_URL=http://bxai:8000
+# 3. Start it and restart the dashboard
+docker compose --profile intrinsic up -d bxai dashboard
+```
+The dashboard's **Per-Sample → 🧠 BCPNN — Intrinsic** tab then lists the models and methods the
+service offers. Details, memory needs and the API: [docs/INTRINSIC_XAI.md](docs/INTRINSIC_XAI.md).
 
 ## 🔌 API Endpoints
 
@@ -105,6 +118,8 @@ LOG_LEVEL=INFO
 - `POST /api/upload-model` - Upload model files
 - `GET /api/get-results` - Get analysis results
 - `POST /api/chat` - Chat with AI assistant
+- `GET /api/xai/intrinsic/status` - BCPNN intrinsic XAI availability and models
+- `POST /api/xai/intrinsic/<model>/<method>` - Run an intrinsic explanation (see docs/INTRINSIC_XAI.md)
 
 ### XAI Service API
 - `POST /ingest` - Ingest uploaded data

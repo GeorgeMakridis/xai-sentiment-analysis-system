@@ -1312,6 +1312,12 @@ def _parse_minio_ref(ref: str):
     return bucket, object_name
 
 
+# ── BCPNN intrinsic XAI (NERION methods via bxai-backend) ────────────────────
+from intrinsic_xai import bp as intrinsic_xai_bp  # noqa: E402
+
+app.register_blueprint(intrinsic_xai_bp)
+
+
 # ── Main ─────────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
