@@ -2625,4 +2625,5 @@ if __name__ == '__main__':
                      _restfs.RESTFS_ENDPOINT)
     else:
         logger.warning("RustFS not available — Vector DB will NOT survive container restarts")
-    app.run(host='0.0.0.0', port=8001, debug=True) 
+    # The Werkzeug debugger allows remote code execution; only enable it on request.
+    app.run(host='0.0.0.0', port=8001, debug=os.environ.get("FLASK_DEBUG", "0") == "1")
