@@ -1816,11 +1816,15 @@
                 '<tr><td style="padding:4px 8px; color:#555; white-space:nowrap; vertical-align:top;">' + bxEsc(k.replace(/_/g, ' ')) + '</td>'
                 + '<td style="padding:4px 8px; font-family:monospace; font-size:0.8rem; word-break:break-word;">' + bxEsc(bxFmt(v)) + '</td></tr>').join('');
             const checks = e.checks && typeof e.checks === 'object' ? Object.entries(e.checks) : [];
-            const checkHtml = checks.length ? '<div style="margin-top:8px; font-size:0.75rem; color:#555;">Checks: ' + checks.map(([k, v]) => {
-                const ok = (v === true) || (v && v.ok === true) || (v && v.pass === true);
-                const bad = (v === false) || (v && (v.ok === false || v.pass === false));
-                return (ok ? '✅ ' : bad ? '❌ ' : '• ') + bxEsc(k.replace(/_/g, ' '));
-            }).join(' &nbsp; ') + '</div>' : '';
+            // Checks are identities the service verified on this explanation: booleans, or
+            // numeric residuals (≈ 0 means the decomposition reproduces the model exactly).
+            const checkHtml = checks.length ? '<details style="margin-top:8px; font-size:0.75rem; color:#555;"><summary style="cursor:pointer;">Checks (' + checks.length + ')</summary>'
+                + '<table style="margin-top:4px; border-collapse:collapse;">' + checks.map(([k, v]) => {
+                    const ok = (v === true) || (v && v.ok === true) || (v && v.pass === true);
+                    const bad = (v === false) || (v && (v.ok === false || v.pass === false));
+                    const val = (typeof v === 'boolean') ? (ok ? '✅' : '❌') : bxFmt(v && typeof v === 'object' && 'value' in v ? v.value : v);
+                    return '<tr><td style="padding:1px 8px 1px 0;">' + bxEsc(k.replace(/_/g, ' ')) + '</td><td style="font-family:monospace;">' + (bad ? '❌ ' : '') + bxEsc(val) + '</td></tr>';
+                }).join('') + '</table></details>' : '';
             const figs = Object.entries(e.figures || {}).map(([name, url]) =>
                 '<figure style="margin:0;"><figcaption style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.04em; color:#666; margin-bottom:4px;">' + bxEsc(name.replace(/_/g, ' ')) + '</figcaption>'
                 + '<a href="' + url + '" target="_blank" rel="noopener"><img src="' + url + '" alt="' + bxEsc(name) + '" style="width:100%; border:1px solid #e5e7eb; border-radius:6px; background:#fff;"></a></figure>').join('');
