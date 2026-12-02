@@ -913,7 +913,15 @@ def data_statistics():
                     sentiment_dist_path = os.path.join(user_results_dir, f"sentiment_distribution_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png")
                     plt.savefig(sentiment_dist_path, dpi=200, bbox_inches='tight')
                     plt.close()
-                    images.append({'type': 'sentiment_distribution', 'file': sentiment_dist_path})
+                    s = pd.to_numeric(df[sentiment_col], errors='coerce').dropna()
+                    n = max(len(s), 1)
+                    pos_share, neg_share = (s > 0.05).sum() / n * 100, (s < -0.05).sum() / n * 100
+                    images.append({
+                        'type': 'sentiment_distribution', 'file': sentiment_dist_path,
+                        'summary': (f"{pos_share:.0f}% positive, {neg_share:.0f}% negative, "
+                                    f"{100 - pos_share - neg_share:.0f}% neutral; average score {s.mean():+.2f} "
+                                    f"across {len(s):,} texts."),
+                    })
                     print(f"✓ Generated sentiment distribution plot: {sentiment_dist_path}")
                 except Exception as e:
                     print(f"ERROR: Sentiment distribution failed: {e}")
@@ -939,7 +947,12 @@ def data_statistics():
                     per_asset_path = os.path.join(user_results_dir, f"per_asset_sentiment_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png")
                     plt.savefig(per_asset_path, dpi=200, bbox_inches='tight')
                     plt.close()
-                    images.append({'type': 'per_asset_sentiment', 'file': per_asset_path})
+                    med = filtered_df.groupby(asset_col)[sentiment_col].median().sort_values()
+                    images.append({
+                        'type': 'per_asset_sentiment', 'file': per_asset_path,
+                        'summary': (f"Most positive median sentiment: {med.index[-1]} ({med.iloc[-1]:+.2f}); "
+                                    f"most negative: {med.index[0]} ({med.iloc[0]:+.2f}).") if len(med) else '',
+                    })
                 except Exception as e:
                     print(f"Per-asset sentiment failed: {e}")
         
@@ -974,7 +987,10 @@ def data_statistics():
                         keyword_path = os.path.join(user_results_dir, f"keyword_insights_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png")
                         plt.savefig(keyword_path, dpi=200, bbox_inches='tight')
                         plt.close()
-                        images.append({'type': 'keyword_insights', 'file': keyword_path})
+                        images.append({
+                            'type': 'keyword_insights', 'file': keyword_path,
+                            'summary': "Most frequent words: " + ", ".join(f"{w} ({int(c)})" for w, c in top[:5]) + ".",
+                        })
                         
                         # Store the actual keyword data for AI assistant access
                         keyword_data = {
@@ -1038,7 +1054,11 @@ def data_statistics():
                     word_sentiment_path = os.path.join(user_results_dir, f"word_sentiment_associations_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png")
                     plt.savefig(word_sentiment_path, dpi=200, bbox_inches='tight')
                     plt.close()
-                    images.append({'type': 'word_sentiment_associations', 'file': word_sentiment_path})
+                    images.append({
+                        'type': 'word_sentiment_associations', 'file': word_sentiment_path,
+                        'summary': ("Words most tied to positive texts: " + ", ".join(w for w, _ in pos[:3])
+                                    + "; to negative texts: " + ", ".join(w for w, _ in neg[:3]) + "."),
+                    })
                     
                     # Store the actual word sentiment data for AI assistant access
                     word_sentiment_data = {
@@ -1077,23 +1097,23 @@ def data_statistics():
                     asset_dist_path = os.path.join(user_results_dir, f"asset_distribution_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png")
                     plt.savefig(asset_dist_path, dpi=200, bbox_inches='tight')
                     plt.close()
-                    images.append({'type': 'asset_distribution', 'file': asset_dist_path})
+                    images.append({
+                        'type': 'asset_distribution', 'file': asset_dist_path,
+                        'summary': (f"{df[asset_col].nunique():,} assets; most covered: {asset_counts.index[0]} "
+                                    f"({int(asset_counts.iloc[0]):,} texts).") if len(asset_counts) else '',
+                    })
                 except Exception as e:
                     print(f"Asset distribution failed: {e}")
         
 
             # 7. Data Quality - Text Length Distribution (if requested)
-            if generate_all or 'data_quality' in plot_types:
+            # Only with a real text column: never plot simulated lengths as if they were data.
+            if (generate_all or 'data_quality' in plot_types) and title_col:
                 try:
                     plt.figure(figsize=(12, 8))
-                    
-                    # Calculate actual text lengths from the data
-                    if title_col:
-                        text_lengths = df[title_col].astype(str).str.len()
-                    else:
-                        # Fallback to simulated data if no title column
-                        text_lengths = pd.Series(np.random.lognormal(mean=4, sigma=0.5, size=len(df)))
-                    
+
+                    text_lengths = df[title_col].astype(str).str.len()
+
                     # Create histogram
                     plt.hist(text_lengths, bins=30, alpha=0.7, color='skyblue', edgecolor='black')
                     plt.xlabel('Text Length (characters)', fontsize=12)
@@ -1129,7 +1149,13 @@ def data_statistics():
                     data_quality_path = os.path.join(user_results_dir, f"data_quality_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png")
                     plt.savefig(data_quality_path, dpi=200, bbox_inches='tight')
                     plt.close()
-                    images.append({'type': 'data_quality', 'file': data_quality_path})
+                    short = (text_lengths < 20).sum()
+                    images.append({
+                        'type': 'data_quality', 'file': data_quality_path,
+                        'summary': (f"Typical text is {median_len:.0f} characters (mean {mean_len:.0f}, "
+                                    f"range {text_lengths.min():.0f}–{text_lengths.max():.0f})"
+                                    + (f"; {short:,} very short texts (< 20 chars) may be weak signals." if short else ".")),
+                    })
                 except Exception as e:
                     print(f"Data quality visualization failed: {e}")
         
@@ -1142,10 +1168,12 @@ def data_statistics():
                     if os.path.exists(img['file']):
                         with open(img['file'], 'rb') as f:
                             img_data = base64.b64encode(f.read()).decode()
-                        base64_images.append({
-                            'type': img['type'],
-                            'image': img_data
-                        })
+                        entry = {'type': img['type'], 'image': img_data}
+                        # Keep the one-line takeaway (and title) for the dashboard cards
+                        for key in ('summary', 'title'):
+                            if img.get(key):
+                                entry[key] = img[key]
+                        base64_images.append(entry)
                         print(f"✓ Converted {img['type']} to base64")
                     else:
                         print(f"ERROR: File not found: {img['file']}")

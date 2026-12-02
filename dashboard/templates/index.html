@@ -1100,6 +1100,83 @@
             color: #44546A !important;
         }
         
+        /* Labels inside the dark-blue summary panel must stay light */
+        .summary-stats .stat-change,
+        .summary-stats .stat-card h4 {
+            color: rgba(255, 255, 255, 0.82) !important;
+            opacity: 1;
+        }
+
+        /* ── Per-sample XAI: segmented tab control ── */
+        .xai-tabs {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            padding: 4px;
+            background: #eef2f7;
+            border: 1px solid #dbe3ee;
+            border-radius: 10px;
+            margin-bottom: 16px;
+        }
+        .xai-tab {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 1px;
+            border: none;
+            background: transparent;
+            color: #44546A;
+            padding: 8px 14px;
+            border-radius: 7px;
+            cursor: pointer;
+            font: inherit;
+            text-align: left;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        .xai-tab:hover { background: #ffffff; }
+        .xai-tab:focus-visible { outline: 2px solid #2E75B6; outline-offset: 1px; }
+        .xai-tab .xai-tab-title { font-size: 0.85rem; font-weight: 600; }
+        .xai-tab .xai-tab-sub { font-size: 0.7rem; opacity: 0.75; }
+        .xai-tab.active { background: #2E75B6; color: #ffffff; box-shadow: 0 1px 3px rgba(46, 117, 182, 0.35); }
+        .xai-tab.active .xai-tab-sub { opacity: 0.9; }
+
+        /* Secondary (non-destructive) action, used next to the primary blue */
+        .btn-secondary-xai { background: #ffffff !important; color: #2E75B6 !important; border: 1px solid #2E75B6 !important; }
+        .btn-secondary-xai:hover { background: #eef4fb !important; }
+
+        /* ── Toast notifications (replace browser alert pop-ups) ── */
+        #toastHost {
+            position: fixed; right: 20px; bottom: 90px; z-index: 10000;
+            display: flex; flex-direction: column; gap: 8px; max-width: 380px;
+        }
+        .toast {
+            display: flex; gap: 10px; align-items: flex-start;
+            padding: 12px 14px; border-radius: 10px; font-size: 0.85rem; line-height: 1.4;
+            background: #ffffff; color: #1f2937; border: 1px solid #e5e7eb; border-left-width: 4px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15); animation: toastIn 0.18s ease-out;
+        }
+        .toast.error { border-left-color: #dc2626; }
+        .toast.warning { border-left-color: #d97706; }
+        .toast.success { border-left-color: #16a34a; }
+        .toast.info { border-left-color: #2E75B6; }
+        .toast button { margin-left: auto; background: none; border: none; cursor: pointer; color: #6b7280; font-size: 1rem; line-height: 1; }
+        @keyframes toastIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+        /* Inline notice inside a panel (errors, hints) */
+        .xai-notice { padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; margin: 8px 0; }
+        .xai-notice.error { background: #fdecea; color: #991b1b; }
+        .xai-notice.warning { background: #fff7e6; color: #92400e; }
+        .xai-notice.info { background: #eef4fb; color: #1e3a5f; }
+
+        /* Plot card takeaway */
+        .plot-takeaway { font-size: 0.82rem; color: #374151; line-height: 1.45; margin: 4px 0 0 0; }
+        .result-card .plot-takeaway { padding: 0 24px 18px 24px; margin: 0; }
+
+        /* Model vs label agreement badge */
+        .agree-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; margin-left: 8px; }
+        .agree-badge.ok { background: #dcfce7; color: #166534; }
+        .agree-badge.bad { background: #fee2e2; color: #991b1b; }
+
         /* Responsive Design */
         @media (max-width: 1200px) {
             .left-sidebar {
@@ -1283,9 +1360,14 @@
             </div>
             
             <div class="results-grid" id="resultsContainer">
-                <div style="text-align: center; padding: 40px; color: #44546A;">
-                    <h3>Welcome to EXTRA-BRAIN XAI Dashboard</h3>
-                    <p>Upload your sentiment data to get started with explainable AI analysis using FinBERT.</p>
+                <div id="welcomeState" style="grid-column: 1 / -1; padding: 32px; color: #44546A; background:#fff; border:1px dashed #cbd5e1; border-radius:12px;">
+                    <h3 style="margin:0 0 6px 0;">Welcome to the EXTRA-BRAIN XAI Dashboard</h3>
+                    <p style="margin:0 0 18px 0; color:#64748b;">Explain how AI models reach their decisions — from conventional models (FinBERT, YOLO) to brain-like BCPNN models.</p>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+                        <div style="padding:14px; border-radius:10px; background:#f8fafc;"><strong>1 · Choose data</strong><div style="font-size:0.85rem; margin-top:4px;">Pick a dataset under <em>Browse datasets</em> or upload a CSV / image folder.</div></div>
+                        <div style="padding:14px; border-radius:10px; background:#f8fafc;"><strong>2 · Dataset analysis</strong><div style="font-size:0.85rem; margin-top:4px;">Overview charts with a one-line takeaway each.</div></div>
+                        <div style="padding:14px; border-radius:10px; background:#f8fafc;"><strong>3 · Per-sample XAI</strong><div style="font-size:0.85rem; margin-top:4px;">Explain single predictions; the <em>Brain-like · intrinsic</em> tab needs no upload.</div></div>
+                    </div>
                 </div>
             </div>
             </div>
@@ -1298,11 +1380,15 @@
                 </div>
 
                 <!-- UC tabs (hidden when data type is clearly text vs image) -->
-                <div id="xaiSubTabRow" style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
-                    <button id="tabUC1" onclick="switchXAITab('uc1')" class="action-btn" style="padding:8px 20px; font-size:0.85rem;">🖼️ UC1 — Vision</button>
-                    <button id="tabUC2" onclick="switchXAITab('uc2')" class="action-btn" style="padding:8px 20px; font-size:0.85rem;">📝 UC2 — NLP</button>
-                    <button id="tabUC3" onclick="switchXAITab('uc3')" class="action-btn" style="padding:8px 20px; font-size:0.85rem;">📡 UC3 — Telecom</button>
-                    <button id="tabBCPNN" onclick="switchXAITab('bcpnn')" class="action-btn" style="padding:8px 20px; font-size:0.85rem;" title="Intrinsic explanations read from inside the BCPNN models (NERION methods, served by bxai)">🧠 BCPNN — Intrinsic</button>
+                <div id="xaiSubTabRow" class="xai-tabs" role="tablist" aria-label="Explanation use case">
+                    <button id="tabUC1" onclick="switchXAITab('uc1')" class="xai-tab" role="tab" aria-selected="false" title="UC1 · YOLO object detection, occlusion saliency">
+                        <span class="xai-tab-title">🖼️ Vision · objects</span><span class="xai-tab-sub">UC1 · YOLO · saliency</span></button>
+                    <button id="tabUC2" onclick="switchXAITab('uc2')" class="xai-tab" role="tab" aria-selected="false" title="UC2 · FinBERT news sentiment, occlusion and LIME">
+                        <span class="xai-tab-title">📝 Text · sentiment</span><span class="xai-tab-sub">UC2 · FinBERT · occlusion, LIME</span></button>
+                    <button id="tabUC3" onclick="switchXAITab('uc3')" class="xai-tab" role="tab" aria-selected="false" title="UC3 · edge user allocation solutions">
+                        <span class="xai-tab-title">📡 Telecom · allocation</span><span class="xai-tab-sub">UC3 · edge user assignment</span></button>
+                    <button id="tabBCPNN" onclick="switchXAITab('bcpnn')" class="xai-tab" role="tab" aria-selected="false" title="Intrinsic explanations read from inside the BCPNN models (NERION methods, served by bxai)">
+                        <span class="xai-tab-title">🧠 Brain-like · intrinsic</span><span class="xai-tab-sub">BCPNN · terrain, digits, VaR</span></button>
                 </div>
 
                 <!-- ── UC1 Panel ── -->
@@ -1315,8 +1401,8 @@
                             </select>
                         </div>
                         <div style="display:flex; gap:8px; align-items:end;">
-                            <button onclick="runUC1Predict()" class="action-btn" style="padding:8px 16px; font-size:0.85rem;">🤖 Detect Objects</button>
-                            <button onclick="runUC1Saliency()" class="action-btn" style="padding:8px 16px; font-size:0.85rem; background:#2E75B6; color:#fff;">🔥 Run Saliency</button>
+                            <button onclick="runUC1Predict()" class="action-btn btn-secondary-xai" style="padding:8px 16px; font-size:0.85rem;" title="Step 1: run YOLO and list what it detects">🤖 Detect objects</button>
+                            <button onclick="runUC1Saliency()" class="action-btn" style="padding:8px 16px; font-size:0.85rem; background:#2E75B6; color:#fff;" title="Step 2: explain one detection (can take a minute)">🔥 Explain detection</button>
                         </div>
                     </div>
                     <!-- Saliency params -->
@@ -1371,7 +1457,7 @@
                             <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:#888;"><span>0</span><span id="uc2IdxLabel">0</span><span id="uc2MaxLabel">19</span></div>
                         </div>
                         <div style="display:flex; gap:8px; align-items:end;">
-                            <button onclick="runUC2Predict()" class="action-btn" style="padding:8px 12px; font-size:0.85rem;">🤖 Predict</button>
+                            <button onclick="runUC2Predict()" class="action-btn btn-secondary-xai" style="padding:8px 12px; font-size:0.85rem;" title="Run FinBERT and compare with the dataset label">🤖 Predict</button>
                         </div>
                     </div>
                     <div id="uc2TextBox" style="padding:12px; background:#f8f9fa; border-radius:8px; margin-bottom:12px; font-size:0.9rem; min-height:60px; white-space:pre-wrap;"></div>
@@ -1388,14 +1474,14 @@
                     <!-- XAI controls -->
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                         <div>
-                            <button onclick="runUC2Occlusion()" class="action-btn" style="width:100%; padding:10px; font-size:0.85rem; background:#e74c3c; color:#fff;">🔍 Run Occlusion</button>
+                            <button onclick="runUC2Occlusion()" class="action-btn btn-secondary-xai" style="width:100%; padding:10px; font-size:0.85rem;" title="Hide each word in turn and measure how the prediction changes">🔍 Run occlusion</button>
                         </div>
                         <div>
                             <div style="display:flex; gap:8px; margin-bottom:6px;">
                                 <div style="flex:1;"><label style="font-size:0.75rem;">Features</label><input type="number" id="uc2LimeFeatures" value="10" min="3" max="20" style="width:100%; padding:4px; border:1px solid #ccc; border-radius:4px;"></div>
                                 <div style="flex:1;"><label style="font-size:0.75rem;">Samples</label><input type="number" id="uc2LimeSamples" value="100" min="50" max="500" step="50" style="width:100%; padding:4px; border:1px solid #ccc; border-radius:4px;"></div>
                             </div>
-                            <button onclick="runUC2Lime()" class="action-btn" style="width:100%; padding:10px; font-size:0.85rem; background:#2E75B6; color:#fff;">🧪 Run LIME</button>
+                            <button onclick="runUC2Lime()" class="action-btn" style="width:100%; padding:10px; font-size:0.85rem; background:#2E75B6; color:#fff;" title="Perturb the text many times and fit a local model of FinBERT">🧪 Run LIME</button>
                         </div>
                     </div>
                     <!-- XAI results side by side -->
@@ -1538,7 +1624,7 @@
 
         function showXAISubTabs() {
             const tabRow = document.getElementById('xaiSubTabRow');
-            if (tabRow) tabRow.style.display = 'flex';
+            if (tabRow) tabRow.style.display = 'inline-flex';
         }
 
         function showPerSampleMessage(msg) {
@@ -1602,6 +1688,54 @@
                     switchXAITab('uc2');
                 }
             }
+        }
+
+        // ── Shared UI helpers ────────────────────────────────────────────────
+        function xaiEsc(v) {
+            return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        /** Non-blocking notification (replaces window.alert). type: error|warning|success|info */
+        function toast(message, type) {
+            type = type || 'info';
+            let host = document.getElementById('toastHost');
+            if (!host) {
+                host = document.createElement('div');
+                host.id = 'toastHost';
+                host.setAttribute('aria-live', 'polite');
+                document.body.appendChild(host);
+            }
+            const el = document.createElement('div');
+            el.className = 'toast ' + type;
+            el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+            const icon = { error: '⚠️', warning: '⚠️', success: '✅', info: 'ℹ️' }[type] || 'ℹ️';
+            el.innerHTML = '<span>' + icon + '</span><span>' + xaiEsc(message) + '</span><button aria-label="Dismiss">×</button>';
+            el.querySelector('button').onclick = () => el.remove();
+            host.appendChild(el);
+            setTimeout(() => el.remove(), type === 'error' ? 9000 : 5000);
+        }
+
+        /** Turn backend/HTTP errors into a sentence a user can act on. */
+        function friendlyError(raw, context) {
+            const s = String(raw || '');
+            if (/422|Unprocessable/i.test(s) && context === 'saliency') return 'Nothing to explain: the detector found no object at that index in this image. Run "Detect objects" first, then pick a detection that exists.';
+            if (/401|Not authenticated/i.test(s)) return 'Your session has expired. Please sign in again.';
+            if (/timed? ?out|504/i.test(s)) return 'The explanation took too long. Try a smaller setting or try again.';
+            if (/Failed to fetch|NetworkError|503|unavailable/i.test(s)) return 'The analysis service is not reachable right now. Please try again in a moment.';
+            return s.replace(/^Error:\s*/, '') || 'Something went wrong.';
+        }
+
+        /** Dataset sentiment label → {cls, text}; numbers are FinBERT-style scores (−1 … +1). */
+        function parseSentimentLabel(label) {
+            if (label === null || label === undefined || label === '') return null;
+            const n = Number(label);
+            if (!Number.isNaN(n)) {
+                const cls = n > 0.05 ? 'positive' : n < -0.05 ? 'negative' : 'neutral';
+                return { cls, text: cls.charAt(0).toUpperCase() + cls.slice(1) + ' · ' + (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(2) };
+            }
+            const t = String(label).toLowerCase();
+            const cls = /pos/.test(t) ? 'positive' : /neg/.test(t) ? 'negative' : /neu/.test(t) ? 'neutral' : null;
+            return { cls, text: String(label) };
         }
 
         // ── BCPNN intrinsic XAI (NERION methods via /api/xai/intrinsic → bxai) ──
@@ -1849,21 +1983,14 @@
             if (p3) p3.style.display = tab === 'uc3' ? 'block' : 'none';
             const pb = document.getElementById('panelBCPNN');
             if (pb) pb.style.display = tab === 'bcpnn' ? 'block' : 'none';
-            const tb = document.getElementById('tabBCPNN');
-            if (tb) {
-                tb.style.background = tab === 'bcpnn' ? '#2E75B6' : '';
-                tb.style.color = tab === 'bcpnn' ? '#fff' : '';
-            }
             if (tab === 'bcpnn' && msgDiv) msgDiv.style.display = 'none';
-            document.getElementById('tabUC1').style.background = tab === 'uc1' ? '#2E75B6' : '';
-            document.getElementById('tabUC1').style.color = tab === 'uc1' ? '#fff' : '';
-            document.getElementById('tabUC2').style.background = tab === 'uc2' ? '#2E75B6' : '';
-            document.getElementById('tabUC2').style.color = tab === 'uc2' ? '#fff' : '';
-            const t3 = document.getElementById('tabUC3');
-            if (t3) {
-                t3.style.background = tab === 'uc3' ? '#2E75B6' : '';
-                t3.style.color = tab === 'uc3' ? '#fff' : '';
-            }
+            [['uc1', 'tabUC1'], ['uc2', 'tabUC2'], ['uc3', 'tabUC3'], ['bcpnn', 'tabBCPNN']].forEach(([key, id]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.toggle('active', tab === key);
+                el.setAttribute('aria-selected', tab === key ? 'true' : 'false');
+            });
+            try { sessionStorage.setItem('xaiTab', tab); } catch (e) {}
             if (tab === 'uc1') loadUC1Images();
             if (tab === 'uc2') loadUC2Samples();
             if (tab === 'uc3') loadUC3Instances();
@@ -1953,7 +2080,7 @@
 
         function runUC1Predict() {
             const ref = getUC1ImageRef();
-            if (!ref) return alert('Select an image first');
+            if (!ref) return toast('Select an image first', 'warning');
             showXAISpinner('Running object detection...');
             fetch('/api/xai/uc1/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({image_ref: ref}) })
                 .then(r => r.json()).then(data => {
@@ -1967,12 +2094,12 @@
                     });
                     html += '</table>';
                     document.getElementById('uc1DetTable').innerHTML = html;
-                }).catch(e => { hideXAISpinner(); alert('Prediction failed: ' + e.message); });
+                }).catch(e => { hideXAISpinner(); toast('Prediction failed: ' + friendlyError(e.message), 'error'); });
         }
 
         function runUC1Saliency() {
             const ref = getUC1ImageRef();
-            if (!ref) return alert('Select an image first');
+            if (!ref) return toast('Select an image first', 'warning');
             const ps = document.getElementById('uc1PatchStride').value.split(',');
             showXAISpinner('Computing saliency (may take 30s+)...');
             fetch('/api/xai/uc1/saliency', {
@@ -1986,10 +2113,10 @@
                 })
             }).then(r => r.json()).then(data => {
                 hideXAISpinner();
-                if (data.error) { document.getElementById('uc1SaliencyBox').innerHTML = '<span style="color:red;">' + data.error + '</span>'; return; }
+                if (data.error) { document.getElementById('uc1SaliencyBox').innerHTML = '<div class="xai-notice warning">' + xaiEsc(friendlyError(data.error, 'saliency')) + '</div>'; return; }
                 document.getElementById('uc1SaliencyBox').innerHTML = '<img src="data:image/png;base64,' + data.result + '" style="max-width:100%; max-height:400px;">';
                 document.getElementById('uc1StorageRef').textContent = data.storage_ref || '';
-            }).catch(e => { hideXAISpinner(); alert('Saliency failed: ' + e.message); });
+            }).catch(e => { hideXAISpinner(); toast('Saliency failed: ' + friendlyError(e.message, 'saliency'), 'error'); });
         }
 
         // ── UC2 ──
@@ -2036,9 +2163,10 @@
             if (idx < xaiSamples.length) {
                 var s = xaiSamples[idx];
                 document.getElementById('uc2TextBox').textContent = s.text || '(empty)';
-                var label = s.sentiment || '';
-                var asset = s.asset ? ' | Asset: ' + s.asset : '';
-                document.getElementById('uc2TrueLabel').innerHTML = '<strong>Sentiment:</strong> ' + label + asset;
+                var parsed = parseSentimentLabel(s.sentiment);
+                var asset = s.asset ? ' · Asset: ' + xaiEsc(s.asset) : '';
+                document.getElementById('uc2TrueLabel').innerHTML = '<strong>Dataset label:</strong> '
+                    + (parsed ? xaiEsc(parsed.text) : '<em>none</em>') + asset;
             }
             document.getElementById('uc2OcclusionResult').innerHTML = '';
             document.getElementById('uc2LimeResult').innerHTML = '';
@@ -2057,8 +2185,29 @@
                     document.getElementById('uc2PosScore').textContent = (p.positive || 0).toFixed(3);
                     document.getElementById('uc2NegScore').textContent = (p.negative || 0).toFixed(3);
                     document.getElementById('uc2NeuScore').textContent = (p.neutral || 0).toFixed(3);
-                    document.getElementById('uc2PredBar').style.display = 'block';
-                }).catch(e => { hideXAISpinner(); alert('Prediction failed: ' + e.message); });
+                    // Compare the model's top class with the dataset label
+                    const scores = { positive: p.positive || 0, negative: p.negative || 0, neutral: p.neutral || 0 };
+                    const predCls = Object.keys(scores).reduce((a, b) => scores[a] >= scores[b] ? a : b);
+                    const label = parseSentimentLabel(xaiSamples[idx].sentiment);
+                    const bar = document.getElementById('uc2PredBar');
+                    let badge = document.getElementById('uc2AgreeBadge');
+                    if (!badge) {
+                        badge = document.createElement('div');
+                        badge.id = 'uc2AgreeBadge';
+                        badge.style.cssText = 'margin-top:8px; font-size:0.8rem; color:#374151;';
+                        bar.appendChild(badge);
+                    }
+                    if (label && label.cls) {
+                        const agree = label.cls === predCls;
+                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(0) + '%)'
+                            + '<span class="agree-badge ' + (agree ? 'ok' : 'bad') + '">'
+                            + (agree ? '✓ agrees with label' : '✗ disagrees with label (' + label.cls + ')') + '</span>'
+                            + (agree ? '' : '<div style="margin-top:4px; color:#6b7280;">Worth explaining: occlusion and LIME below show which words pushed the model away from the label.</div>');
+                    } else {
+                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(0) + '%)';
+                    }
+                    bar.style.display = 'block';
+                }).catch(e => { hideXAISpinner(); toast('Prediction failed: ' + friendlyError(e.message), 'error'); });
         }
 
         function renderWordScores(container, wordScores, title, text) {
@@ -2075,7 +2224,7 @@
                 const color = score > 0 ? 'rgba(0,180,0,' + intensity.toFixed(2) + ')'
                             : score < 0 ? 'rgba(220,0,0,' + intensity.toFixed(2) + ')'
                             : 'transparent';
-                return '<span class="xai-word" style="background:' + color + ';" title="' + score.toFixed(4) + '">' + word + '</span>';
+                return '<span class="xai-word" style="background:' + color + ';" title="' + score.toFixed(4) + '">' + xaiEsc(word) + '</span>';
             }).join(' ');
 
             // Bar chart
@@ -2083,7 +2232,7 @@
             let bars = top15.map(w => {
                 const pct = Math.abs(w.importance) / maxScore * 100;
                 const clr = w.importance >= 0 ? '#2ecc71' : '#e74c3c';
-                return '<div style="display:flex; align-items:center; gap:6px; margin:2px 0;"><span style="width:70px; font-size:0.75rem; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + w.word + '</span><div style="flex:1; height:14px; background:#f0f0f0; border-radius:3px;"><div style="width:' + pct + '%; height:100%; background:' + clr + '; border-radius:3px;"></div></div><span style="font-size:0.7rem; width:50px;">' + w.importance.toFixed(3) + '</span></div>';
+                return '<div style="display:flex; align-items:center; gap:6px; margin:2px 0;"><span style="width:70px; font-size:0.75rem; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + xaiEsc(w.word) + '">' + xaiEsc(w.word) + '</span><div style="flex:1; height:14px; background:#f0f0f0; border-radius:3px;"><div style="width:' + pct + '%; height:100%; background:' + clr + '; border-radius:3px;"></div></div><span style="font-size:0.7rem; width:50px;">' + w.importance.toFixed(3) + '</span></div>';
             }).join('');
 
             container.innerHTML = '<h4 style="margin:0 0 8px 0;">' + title + '</h4>'
@@ -2094,8 +2243,8 @@
 
         function runUC2Occlusion() {
             var idx = parseInt(document.getElementById('uc2SampleIdx').value);
-            if (idx >= xaiSamples.length) return alert('No sample selected');
-            if (!xaiTextRef) return alert('Dataset not exported yet. Please wait or reload the tab.');
+            if (idx >= xaiSamples.length) return toast('No sample selected', 'warning');
+            if (!xaiTextRef) return toast('Dataset not exported yet. Please wait or reload the tab.', 'warning');
 
             showXAISpinner('Computing occlusion importance...');
             fetch('/api/xai/uc2/occlusion', {
@@ -2114,13 +2263,13 @@
                 var text = xaiSamples[idx] ? xaiSamples[idx].text : '';
                 renderWordScores(document.getElementById('uc2OcclusionResult'), res.word_scores || [], 'Occlusion — ' + (res.target_class || ''), text);
             })
-            .catch(function(e) { hideXAISpinner(); alert('Occlusion failed: ' + e.message); });
+            .catch(function(e) { hideXAISpinner(); toast('Occlusion failed: ' + friendlyError(e.message), 'error'); });
         }
 
         function runUC2Lime() {
             var idx = parseInt(document.getElementById('uc2SampleIdx').value);
-            if (idx >= xaiSamples.length) return alert('No sample selected');
-            if (!xaiTextRef) return alert('Dataset not exported yet. Please wait or reload the tab.');
+            if (idx >= xaiSamples.length) return toast('No sample selected', 'warning');
+            if (!xaiTextRef) return toast('Dataset not exported yet. Please wait or reload the tab.', 'warning');
             var numF = parseInt(document.getElementById('uc2LimeFeatures').value);
             var numS = parseInt(document.getElementById('uc2LimeSamples').value);
 
@@ -2141,7 +2290,7 @@
                 var text = xaiSamples[idx] ? xaiSamples[idx].text : '';
                 renderWordScores(document.getElementById('uc2LimeResult'), res.word_scores || [], 'LIME — ' + (res.target_class || ''), text);
             })
-            .catch(function(e) { hideXAISpinner(); alert('LIME failed: ' + e.message); });
+            .catch(function(e) { hideXAISpinner(); toast('LIME failed: ' + friendlyError(e.message), 'error'); });
         }
 
         // ── UC3 ──
@@ -2297,7 +2446,7 @@
 
         function runUC3Global() {
             const dataset = document.getElementById('uc3DatasetSelect').value;
-            if (!dataset) return alert('Select a dataset first.');
+            if (!dataset) return toast('Select a dataset first.', 'warning');
             document.getElementById('uc3UeSection').style.display = 'none';
             showXAISpinner('Analysing every instance of the dataset…');
             fetch('/api/xai/uc3/global', {
@@ -2331,13 +2480,13 @@
                 renderUC3TextBlocks(result.text);
                 document.getElementById('uc3Meta').textContent = 'storage_ref: ' + (res.body.storage_ref || '');
             })
-            .catch(function(e) { hideXAISpinner(); alert('UC3 global failed: ' + e.message); });
+            .catch(function(e) { hideXAISpinner(); toast('UC3 global failed: ' + friendlyError(e.message), 'error'); });
         }
 
         function runUC3Instance() {
             const dataset = document.getElementById('uc3DatasetSelect').value;
             const instance = document.getElementById('uc3InstanceSelect').value;
-            if (!dataset || !instance) return alert('Select a dataset and instance.');
+            if (!dataset || !instance) return toast('Select a dataset and instance.', 'warning');
             showXAISpinner('Analysing instance…');
             fetch('/api/xai/uc3/instance', {
                 method: 'POST',
@@ -2374,14 +2523,14 @@
                 document.getElementById('uc3Meta').textContent = 'storage_ref: ' + (res.body.storage_ref || '');
                 setupUC3UePicker(result);
             })
-            .catch(function(e) { hideXAISpinner(); alert('UC3 instance failed: ' + e.message); });
+            .catch(function(e) { hideXAISpinner(); toast('UC3 instance failed: ' + friendlyError(e.message), 'error'); });
         }
 
         function runUC3Ue() {
             const dataset = document.getElementById('uc3DatasetSelect').value;
             const instance = document.getElementById('uc3InstanceSelect').value;
             const ueId = parseInt(document.getElementById('uc3UeSelect').value, 10);
-            if (!dataset || !instance || isNaN(ueId)) return alert('Select dataset, instance and UE.');
+            if (!dataset || !instance || isNaN(ueId)) return toast('Select dataset, instance and UE.', 'warning');
             showXAISpinner('Explaining UE ' + ueId + '…');
             fetch('/api/xai/uc3/ue', {
                 method: 'POST',
@@ -2414,7 +2563,7 @@
                         + '<pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.rejection || '') + '</pre></div>';
                 }
             })
-            .catch(function(e) { hideXAISpinner(); alert('UC3 UE failed: ' + e.message); });
+            .catch(function(e) { hideXAISpinner(); toast('UC3 UE failed: ' + friendlyError(e.message), 'error'); });
         }
         </script>
 
@@ -2464,6 +2613,7 @@
             const userAvatar = document.getElementById('userAvatar');
             if (usernameElement) usernameElement.textContent = currentUsername;
             if (userAvatar) userAvatar.textContent = currentUsername.charAt(0).toUpperCase();
+            offerLastDataset();
         });
         
         let uploadedData = null;
@@ -2578,13 +2728,18 @@
             if (data.images && data.images.length > 0) {
                 data.images.forEach((item, i) => {
                     if (item.type === 'overview') return;
-                    const title = vizTitles[item.type] || item.title || `Visualization ${i+1}`;
-                    const desc = item.summary || 'XAI visualization';
+                    const slug = String(item.title || item.type || '');
+                    const title = vizTitles[item.type] || (slug && !/^[a-z0-9_]+$/.test(slug) ? slug : '')
+                        || slug.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) || `Visualization ${i+1}`;
+                    const takeaway = (item.summary || '').trim();
                     let imgSrc = item.plot_id ? `/api/plot-image/${item.plot_id}` : (item.image ? `data:image/png;base64,${item.image}` : '');
                     const card = document.createElement('div');
                     card.className = 'result-card';
-                    if (imgSrc) card.innerHTML = `<img src="${imgSrc}" alt="${title}" style="cursor: pointer;" onclick="openImageModal('${imgSrc}', '${title.replace(/'/g, "\\'")}')"><h4><div class="card-icon">📊</div>${title}</h4><div class="card-description">${desc}</div><div class="card-meta"><span>EXTRA-BRAIN XAI</span><span>Click to enlarge</span></div>`;
-                    else card.innerHTML = `<h4><div class="card-icon">📊</div>${title}</h4><div class="card-description">${desc}</div><div class="card-meta"><span>EXTRA-BRAIN XAI</span><span>Image unavailable</span></div>`;
+                    const safeTitle = xaiEsc(title);
+                    const body = `<h4><div class="card-icon">📊</div>${safeTitle}</h4>`
+                        + (takeaway ? `<p class="plot-takeaway">${xaiEsc(takeaway)}</p>` : `<p class="plot-takeaway" style="color:#6b7280;">Click the chart to view it full size.</p>`);
+                    if (imgSrc) card.innerHTML = `<img src="${imgSrc}" alt="${safeTitle}" title="Click to enlarge" style="cursor: zoom-in;" onclick="openImageModal('${imgSrc}', '${safeTitle.replace(/'/g, "\\'")}')">` + body;
+                    else card.innerHTML = body + `<p class="plot-takeaway" style="color:#b91c1c;">Chart image unavailable.</p>`;
                     container.appendChild(card);
                 });
             } else container.innerHTML = '<div style="text-align: center; padding: 20px; color: #44546A;">No statistics visualizations found.</div>';
@@ -2729,10 +2884,39 @@
                             updateUIForDataType(ds.data_type || (inferredType === 'folder' ? 'image' : 'tabular'));
                         }
                         uploadedData = data;
+                        rememberDataset({ filename, source, datasetType: inferredType });
                         loadDataStatistics();
                     }
                 })
-                .catch(err => status.innerHTML = '<div class="status error">Failed: ' + err.message + '</div>');
+                .catch(err => status.innerHTML = '<div class="status error">Failed: ' + xaiEsc(friendlyError(err.message)) + '</div>');
+        }
+
+        // ── Remember the last dataset per user (browser only), offer to continue ──
+        function lastDatasetKey() { return 'xai.lastDataset.' + currentUsername; }
+
+        function rememberDataset(info) {
+            try { localStorage.setItem(lastDatasetKey(), JSON.stringify(Object.assign({ at: Date.now() }, info))); } catch (e) {}
+        }
+
+        function offerLastDataset() {
+            let info = null;
+            try { info = JSON.parse(localStorage.getItem(lastDatasetKey()) || 'null'); } catch (e) {}
+            if (!info || !info.filename || uploadedData) return;
+            const host = document.getElementById('resultsContainer');
+            if (!host) return;
+            const when = info.at ? new Date(info.at).toLocaleString() : '';
+            const bar = document.createElement('div');
+            bar.id = 'resumeDatasetBar';
+            bar.className = 'xai-notice info';
+            bar.style.cssText += 'display:flex; align-items:center; gap:12px; flex-wrap:wrap; grid-column:1 / -1;';
+            bar.innerHTML = '<span>Continue where you left off with <strong>' + xaiEsc(info.filename) + '</strong>'
+                + (when ? ' <span style="color:#6b7280;">(' + xaiEsc(when) + ')</span>' : '') + '?</span>'
+                + '<button type="button" class="action-btn" style="width:auto; margin:0; padding:6px 14px; font-size:0.8rem;">Load it</button>'
+                + '<button type="button" class="action-btn btn-secondary-xai" style="width:auto; margin:0; padding:6px 14px; font-size:0.8rem;">Dismiss</button>';
+            const [load, dismiss] = bar.querySelectorAll('button');
+            load.onclick = () => { bar.remove(); selectDataset(info.filename, info.source, info.datasetType); };
+            dismiss.onclick = () => bar.remove();
+            host.prepend(bar);
         }
         
         function toggleSection(el) { el.closest('.sidebar-section').classList.toggle('collapsed'); }
