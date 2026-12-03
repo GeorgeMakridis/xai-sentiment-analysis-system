@@ -1168,6 +1168,22 @@
         .xai-notice.warning { background: #fff7e6; color: #92400e; }
         .xai-notice.info { background: #eef4fb; color: #1e3a5f; }
 
+        /* Floating progress pill for long-running explanations */
+        #xaiSpinner.floating {
+            position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9999;
+            align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px;
+            background: #ffffff; color: #1f2937; font-size: 0.85rem; font-weight: 500;
+            border: 1px solid #dbe3ee; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+        }
+
+        /* Small field hint under XAI controls */
+        .field-hint { display: block; font-size: 0.72rem; color: #6b7280; font-weight: 400; margin-top: 2px; }
+
+        /* Clickable detection rows */
+        .det-row { cursor: pointer; }
+        .det-row:hover { background: #eef4fb; }
+        .det-row.selected { background: #dbeafe; font-weight: 600; }
+
         /* Plot card takeaway */
         .plot-takeaway { font-size: 0.82rem; color: #374151; line-height: 1.45; margin: 4px 0 0 0; }
         .result-card .plot-takeaway { padding: 0 24px 18px 24px; margin: 0; }
@@ -1206,6 +1222,30 @@
                 bottom: 80px;
                 max-height: 70vh;
             }
+
+            /* Header: one line, logout always reachable */
+            .header { padding: 0 12px !important; gap: 8px; }
+            .header-brand { min-width: 0; gap: 8px !important; }
+            .header-brand h1 { font-size: 1rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .header-actions { gap: 6px !important; flex-shrink: 0; }
+            .user-profile #username { display: none; }
+            .logout-btn { padding: 6px 10px !important; font-size: 0.8rem !important; }
+
+            /* Phones: the whole page scrolls; the sidebar keeps its natural height
+               (its upload / data-type sections start collapsed) */
+            .app-container { height: auto !important; min-height: 100vh; }
+            .left-sidebar { max-height: none; height: auto !important; flex-shrink: 0; overflow: visible !important; }
+            .main-content { overflow: visible !important; }
+
+            /* Per-sample controls stack on narrow screens */
+            #panelUC1 > div[style*="grid-template-columns"],
+            #panelUC2 > div[style*="grid-template-columns"],
+            #panelUC3 > div[style*="grid-template-columns"],
+            #uc1Results, #uc3Results,
+            #bxControls > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+            .xai-tabs { display: grid !important; grid-template-columns: 1fr 1fr; }
+            #xaiSpinner.floating { max-width: calc(100vw - 32px); }
+            #toastHost { left: 16px; right: 16px; max-width: none; }
         }
     </style>
 </head>
@@ -1373,10 +1413,11 @@
             </div>
 
             <div id="panelPerSample" style="display:none; padding-top:8px;">
-                <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom:16px; border-bottom:2px solid #2E75B6; padding-bottom:12px;">
-                    <select id="xaiModelSelect" style="padding:6px 12px; border-radius:6px; border:1px solid #ccc; font-size:0.85rem;">
-                        <option value="">Loading models...</option>
-                    </select>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; border-bottom:2px solid #2E75B6; padding-bottom:12px;">
+                    <span style="font-size:0.85rem; color:#475569;">Explain single predictions, one example at a time.</span>
+                    <span id="xaiModelBadge" style="font-size:0.8rem; color:#1e3a5f; background:#eef4fb; border:1px solid #dbe3ee; padding:4px 10px; border-radius:999px;" title="The model whose decisions this tab explains"></span>
+                    <!-- Kept for loadXAIModels(); its value is not used, so it stays hidden -->
+                    <select id="xaiModelSelect" style="display:none;" aria-hidden="true"><option value="">Loading models...</option></select>
                 </div>
 
                 <!-- UC tabs (hidden when data type is clearly text vs image) -->
@@ -1408,11 +1449,11 @@
                     <!-- Saliency params -->
                     <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:16px; padding:12px; background:#f8f9fa; border-radius:8px;">
                         <div>
-                            <label style="font-size:0.8rem; font-weight:600;">Detection Index</label>
+                            <label for="uc1DetIdx" style="font-size:0.8rem; font-weight:600;">Detection to explain<span class="field-hint">Number from the detections table (or click a row)</span></label>
                             <input type="number" id="uc1DetIdx" value="0" min="0" style="width:100%; padding:6px; border-radius:4px; border:1px solid #ccc;">
                         </div>
                         <div>
-                            <label style="font-size:0.8rem; font-weight:600;">Patch×Stride</label>
+                            <label for="uc1PatchStride" style="font-size:0.8rem; font-weight:600;">Detail level (patch × step)<span class="field-hint">Smaller = finer heatmap, but slower</span></label>
                             <select id="uc1PatchStride" style="width:100%; padding:6px; border-radius:4px; border:1px solid #ccc;">
                                 <option value="16,8">16 × 8</option>
                                 <option value="32,16">32 × 16</option>
@@ -1424,7 +1465,7 @@
                             </select>
                         </div>
                         <div>
-                            <label style="font-size:0.8rem; font-weight:600;">IoU Threshold</label>
+                            <label for="uc1IoU" style="font-size:0.8rem; font-weight:600;">Match threshold (IoU)<span class="field-hint">How much a box must overlap to count as the same object</span></label>
                             <input type="range" id="uc1IoU" min="0.1" max="0.9" step="0.05" value="0.4" oninput="document.getElementById('uc1IoUVal').textContent=this.value" style="width:100%;">
                             <span id="uc1IoUVal" style="font-size:0.8rem;">0.4</span>
                         </div>
@@ -1530,10 +1571,9 @@
 
                 <!-- ── UC3 Panel (telecom / EUA — reads solutions from uc3-telecom) ── -->
                 <div id="panelUC3" style="display:none;">
-                    <p style="font-size:0.85rem; color:#555; margin:0 0 12px 0;">
-                        Edge User Allocation explainability. Data layout:
-                        <code>uc3-telecom/datasets/&lt;dataset&gt;/&lt;instance&gt;/</code>
-                        (three CSVs per instance). No model API — plots are PNGs in storage.
+                    <p style="font-size:0.85rem; color:#555; margin:0 0 12px 0;" title="Data layout: uc3-telecom/datasets/&lt;dataset&gt;/&lt;instance&gt;/ (three CSVs per instance)">
+                        Why did the optimiser assign each user (UE) to its edge server? Pick a network instance to see
+                        how the solution compares with simple baselines (nearest server, greedy), then explain single users.
                     </p>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:12px;">
                         <div>
@@ -1550,8 +1590,8 @@
                         </div>
                     </div>
                     <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
-                        <button onclick="runUC3Global()" class="action-btn" style="padding:10px 16px; font-size:0.85rem; background:#8e44ad; color:#fff;">🌐 Dataset overview</button>
-                        <button onclick="runUC3Instance()" class="action-btn" style="padding:10px 16px; font-size:0.85rem; background:#2E75B6; color:#fff;">📦 Analyse instance</button>
+                        <button onclick="runUC3Instance()" class="action-btn" style="width:auto; padding:10px 18px; font-size:0.85rem; background:#2E75B6; color:#fff;">📦 Analyse instance</button>
+                        <button onclick="runUC3Global()" class="action-btn btn-secondary-xai" style="width:auto; padding:10px 18px; font-size:0.85rem;" title="Summary across all instances (slower)">🌐 Dataset overview</button>
                     </div>
                     <div id="uc3Meta" style="font-size:0.8rem; color:#666; margin-bottom:8px;"></div>
                     <div id="uc3Metrics" style="display:none; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px;"></div>
@@ -1568,15 +1608,15 @@
                                 <label style="font-size:0.75rem; font-weight:600;">UE</label>
                                 <select id="uc3UeSelect" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc;"></select>
                             </div>
-                            <button onclick="runUC3Ue()" class="action-btn" style="padding:10px 16px; font-size:0.85rem; background:#16a085; color:#fff;">👤 Explain UE</button>
+                            <button onclick="runUC3Ue()" class="action-btn" style="padding:10px 16px; font-size:0.85rem; background:#2E75B6; color:#fff;">👤 Explain this user</button>
                         </div>
                         <div id="uc3UeResult"></div>
                     </div>
                 </div>
 
-                <div id="xaiSpinner" style="display:none; text-align:center; padding:20px;">
-                    <div style="display:inline-block; width:24px; height:24px; border:3px solid #2E75B6; border-top-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite;"></div>
-                    <span style="margin-left:8px; color:#555;" id="xaiSpinnerText">Processing...</span>
+                <div id="xaiSpinner" role="status" aria-live="polite" style="display:none;">
+                    <div style="width:16px; height:16px; border:2.5px solid #2E75B6; border-top-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; flex-shrink:0;"></div>
+                    <span id="xaiSpinnerText">Working…</span>
                 </div>
             </div>
         </div>
@@ -1719,8 +1759,10 @@
         function friendlyError(raw, context) {
             const s = String(raw || '');
             if (/422|Unprocessable/i.test(s) && context === 'saliency') return 'Nothing to explain: the detector found no object at that index in this image. Run "Detect objects" first, then pick a detection that exists.';
+            if (/rustfs|unparallel|minio|MaxRetryError|ConnectTimeout|S3Error|Connection refused/i.test(s))
+                return 'The shared EXTRA-BRAIN storage (RustFS) is not reachable right now, so this data cannot be read or saved. Please try again later.';
             if (/401|Not authenticated/i.test(s)) return 'Your session has expired. Please sign in again.';
-            if (/timed? ?out|504/i.test(s)) return 'The explanation took too long. Try a smaller setting or try again.';
+            if (/timed? ?out|504/i.test(s)) return 'This took too long to finish. Please try again (or use a smaller setting).';
             if (/Failed to fetch|NetworkError|503|unavailable/i.test(s)) return 'The analysis service is not reachable right now. Please try again in a moment.';
             return s.replace(/^Error:\s*/, '') || 'Something went wrong.';
         }
@@ -1991,6 +2033,15 @@
                 el.setAttribute('aria-selected', tab === key ? 'true' : 'false');
             });
             try { sessionStorage.setItem('xaiTab', tab); } catch (e) {}
+            const badge = document.getElementById('xaiModelBadge');
+            if (badge) {
+                badge.textContent = 'Model: ' + ({
+                    uc1: 'YOLO object detector',
+                    uc2: 'FinBERT sentiment classifier',
+                    uc3: 'Edge user allocation solver (optimisation, no ML model)',
+                    bcpnn: 'BCPNN brain-like models (served by bxai)',
+                }[tab] || '—');
+            }
             if (tab === 'uc1') loadUC1Images();
             if (tab === 'uc2') loadUC2Samples();
             if (tab === 'uc3') loadUC3Instances();
@@ -2013,11 +2064,26 @@
             });
         }
 
+        // Floating progress pill (always visible, with elapsed time) for long XAI runs
+        let _xaiSpinTimer = null;
         function showXAISpinner(msg) {
-            document.getElementById('xaiSpinnerText').textContent = msg || 'Processing...';
-            document.getElementById('xaiSpinner').style.display = 'block';
+            const el = document.getElementById('xaiSpinner');
+            const label = (msg || 'Working…').replace(/\.\.\.$/, '…');
+            const t0 = Date.now();
+            const render = () => {
+                const s = Math.round((Date.now() - t0) / 1000);
+                document.getElementById('xaiSpinnerText').textContent = label + (s >= 2 ? ' ' + s + 's' : '');
+            };
+            render();
+            clearInterval(_xaiSpinTimer);
+            _xaiSpinTimer = setInterval(render, 1000);
+            el.classList.add('floating');
+            el.style.display = 'flex';
         }
-        function hideXAISpinner() { document.getElementById('xaiSpinner').style.display = 'none'; }
+        function hideXAISpinner() {
+            clearInterval(_xaiSpinTimer);
+            document.getElementById('xaiSpinner').style.display = 'none';
+        }
 
         // ── UC1 ──
         function loadUC1Images() {
@@ -2030,16 +2096,21 @@
             const url = '/api/xai/uc1/images-from-current?filename=' + encodeURIComponent(currentFile) + '&n=50';
             fetch(url).then(r => r.json()).then(data => {
                 const sel = document.getElementById('uc1ImageSelect');
-                sel.innerHTML = '<option value="">-- select image sample --</option>';
+                const keep = sel.value;  // keep the user's choice when the tab is re-opened
+                sel.innerHTML = '<option value="">— choose an image —</option>';
                 (data.images || []).forEach(function(img) {
                     const opt = document.createElement('option');
                     opt.value = img.path;
-                    opt.textContent = '#' + img.index + ' — ' + (img.label || img.path);
+                    const file = String(img.path || '').split('/').pop();
+                    const label = img.label && img.label !== 'unknown' ? ' · ' + img.label : '';
+                    opt.textContent = '#' + img.index + ' · ' + file + label;
                     opt.dataset.source = 'uploaded';
                     sel.appendChild(opt);
                 });
                 if (!data.images || data.images.length === 0) {
-                    sel.innerHTML = '<option value="">No images found in dataset</option>';
+                    sel.innerHTML = '<option value="">No images found in this dataset</option>';
+                } else if (keep && [...sel.options].some(o => o.value === keep)) {
+                    sel.value = keep;
                 }
             }).catch(function() {
                 document.getElementById('uc1ImageSelect').innerHTML = '<option value="">Failed to load images</option>';
@@ -2086,14 +2157,31 @@
                 .then(r => r.json()).then(data => {
                     hideXAISpinner();
                     const dets = (data.detections || [[]])[0];
-                    if (!dets.length) { document.getElementById('uc1DetTable').innerHTML = '<em>No detections found</em>'; return; }
-                    let html = '<table style="width:100%; border-collapse:collapse; font-size:0.8rem;">';
-                    html += '<tr style="background:#f0f0f0;"><th style="padding:4px;">#</th><th>Class</th><th>Conf</th><th>BBox</th></tr>';
+                    if (!dets.length) {
+                        document.getElementById('uc1DetTable').innerHTML = '<div class="xai-notice warning">No objects detected in this image, so there is nothing to explain. Try another image.</div>';
+                        return;
+                    }
+                    const cur = parseInt(document.getElementById('uc1DetIdx').value) || 0;
+                    let html = '<div style="font-size:0.75rem; color:#6b7280; margin-bottom:4px;">Click a detection to explain it.</div>'
+                        + '<table style="width:100%; border-collapse:collapse; font-size:0.8rem;">'
+                        + '<tr style="background:#f0f0f0;"><th style="padding:4px;">#</th><th>Object</th><th>Confidence</th><th title="x1, y1, x2, y2 as a fraction of the image">Box</th></tr>';
                     dets.forEach((d, i) => {
-                        html += '<tr><td style="padding:4px; text-align:center;">' + i + '</td><td>' + d.class_name + '</td><td>' + d.confidence.toFixed(3) + '</td><td>[' + d.bbox.map(v => v.toFixed(2)).join(', ') + ']</td></tr>';
+                        html += '<tr class="det-row' + (i === cur ? ' selected' : '') + '" data-idx="' + i + '" tabindex="0">'
+                            + '<td style="padding:4px; text-align:center;">' + i + '</td><td>' + xaiEsc(d.class_name) + '</td>'
+                            + '<td>' + (d.confidence * 100).toFixed(0) + '%</td>'
+                            + '<td style="color:#6b7280;">' + d.bbox.map(v => v.toFixed(2)).join(', ') + '</td></tr>';
                     });
                     html += '</table>';
-                    document.getElementById('uc1DetTable').innerHTML = html;
+                    const box = document.getElementById('uc1DetTable');
+                    box.innerHTML = html;
+                    box.querySelectorAll('.det-row').forEach(row => {
+                        const pick = () => {
+                            document.getElementById('uc1DetIdx').value = row.dataset.idx;
+                            box.querySelectorAll('.det-row').forEach(r => r.classList.toggle('selected', r === row));
+                        };
+                        row.onclick = pick;
+                        row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+                    });
                 }).catch(e => { hideXAISpinner(); toast('Prediction failed: ' + friendlyError(e.message), 'error'); });
         }
 
@@ -2115,7 +2203,9 @@
                 hideXAISpinner();
                 if (data.error) { document.getElementById('uc1SaliencyBox').innerHTML = '<div class="xai-notice warning">' + xaiEsc(friendlyError(data.error, 'saliency')) + '</div>'; return; }
                 document.getElementById('uc1SaliencyBox').innerHTML = '<img src="data:image/png;base64,' + data.result + '" style="max-width:100%; max-height:400px;">';
-                document.getElementById('uc1StorageRef').textContent = data.storage_ref || '';
+                const refEl = document.getElementById('uc1StorageRef');
+                refEl.textContent = data.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
+                refEl.title = data.storage_ref || '';
             }).catch(e => { hideXAISpinner(); toast('Saliency failed: ' + friendlyError(e.message, 'saliency'), 'error'); });
         }
 
@@ -2319,7 +2409,7 @@
                     sel.innerHTML = '';
                     if (!datasets.length) {
                         sel.innerHTML = '<option value="">No datasets — seed uc3-telecom/datasets/…</option>';
-                        document.getElementById('uc3Meta').textContent = data.error || 'Bucket empty or unreachable.';
+                        document.getElementById('uc3Meta').innerHTML = '<div class="xai-notice warning">' + xaiEsc(data.error ? friendlyError(data.error) : 'No telecom instances found in storage yet.') + '</div>';
                         return;
                     }
                     datasets.forEach(function(id) {
@@ -2328,12 +2418,12 @@
                         opt.textContent = id;
                         sel.appendChild(opt);
                     });
-                    document.getElementById('uc3Meta').textContent = 'Bucket: ' + (data.bucket || UC3_BUCKET);
+                    document.getElementById('uc3Meta').textContent = '';
                     onUC3DatasetChange();
                 })
                 .catch(function(e) {
                     sel.innerHTML = '<option value="">Failed to load</option>';
-                    document.getElementById('uc3Meta').textContent = e.message;
+                    document.getElementById('uc3Meta').textContent = friendlyError(e.message);
                 });
         }
 
@@ -2363,7 +2453,7 @@
                 })
                 .catch(function(e) {
                     sel.innerHTML = '<option value="">Failed</option>';
-                    document.getElementById('uc3Meta').textContent = e.message;
+                    document.getElementById('uc3Meta').textContent = friendlyError(e.message);
                 });
         }
 
@@ -2459,7 +2549,7 @@
                 hideXAISpinner();
                 if (!res.ok || res.body.error) {
                     document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
-                        + (res.body.error || res.body.detail || 'Failed') + '</div>';
+                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
                     return;
                 }
                 const result = res.body.result || {};
@@ -2478,7 +2568,7 @@
                 if (plots.nearest_stat) showUC3PlotCard(box, 'Nearest-stat', plots.nearest_stat);
                 if (plots.greedy_stat) showUC3PlotCard(box, 'Greedy-stat', plots.greedy_stat);
                 renderUC3TextBlocks(result.text);
-                document.getElementById('uc3Meta').textContent = 'storage_ref: ' + (res.body.storage_ref || '');
+                document.getElementById('uc3Meta').textContent = res.body.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
             })
             .catch(function(e) { hideXAISpinner(); toast('UC3 global failed: ' + friendlyError(e.message), 'error'); });
         }
@@ -2498,7 +2588,7 @@
                 hideXAISpinner();
                 if (!res.ok || res.body.error) {
                     document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
-                        + (res.body.error || res.body.detail || 'Failed') + '</div>';
+                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
                     return;
                 }
                 const result = res.body.result || {};
@@ -2520,7 +2610,7 @@
                 if (plots.solution) showUC3PlotCard(box, 'Solution', plots.solution);
                 if (plots.input) showUC3PlotCard(box, 'Problem input', plots.input);
                 renderUC3TextBlocks(result.text);
-                document.getElementById('uc3Meta').textContent = 'storage_ref: ' + (res.body.storage_ref || '');
+                document.getElementById('uc3Meta').textContent = res.body.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
                 setupUC3UePicker(result);
             })
             .catch(function(e) { hideXAISpinner(); toast('UC3 instance failed: ' + friendlyError(e.message), 'error'); });
@@ -2543,7 +2633,7 @@
                 const host = document.getElementById('uc3UeResult');
                 if (!res.ok || res.body.error) {
                     host.innerHTML = '<div style="color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
-                        + (res.body.error || res.body.detail || 'Failed') + '</div>';
+                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
                     return;
                 }
                 const result = res.body.result || {};
@@ -2613,6 +2703,12 @@
             const userAvatar = document.getElementById('userAvatar');
             if (usernameElement) usernameElement.textContent = currentUsername;
             if (userAvatar) userAvatar.textContent = currentUsername.charAt(0).toUpperCase();
+            // Phones: start with upload / data-type collapsed so the results are visible first
+            if (window.matchMedia('(max-width: 768px)').matches) {
+                document.querySelectorAll('.sidebar-section').forEach((sec, i) => {
+                    if (i < 2) sec.classList.add('collapsed');
+                });
+            }
             offerLastDataset();
         });
         
@@ -2724,7 +2820,7 @@
             const container = document.getElementById('resultsContainer');
             container.innerHTML = '';
             updateSummaryStats(data);
-            const vizTitles = { overview: 'Data Overview', sentiment_distribution: 'Sentiment Distribution', per_asset_sentiment: 'Per Asset Sentiment', keyword_insights: 'Keyword Insights', word_sentiment_associations: 'Word Sentiment Associations', asset_distribution: 'Asset Distribution', data_quality: 'Data Quality - Text Length Distribution', image_classification: '📸 Image Classification Distribution', image_grid: '📸 Sample Images by Class', image_overview: '📸 Image Data Overview', image_statistics: '📸 Image Statistics', embedding_visualization: '📸 Image Embedding Visualization', class_separability: '📸 Class Separability Analysis', class_similarity_matrix: '📸 Inter-Class Similarity Matrix (ResNet18)', nearest_neighbors: '📸 Nearest Neighbors Analysis (ResNet18)', duplicate_detection: '📸 Duplicate Detection', anomaly_detection: '📸 Anomaly Detection', dataset_overview: '📸 Dataset Overview', train_test_distribution: '📸 Train / Valid / Test Split', objects_per_image: '📸 Objects per Image' };
+            const vizTitles = { overview: 'Data Overview', sentiment_distribution: 'Sentiment Distribution', per_asset_sentiment: 'Per Asset Sentiment', keyword_insights: 'Keyword Insights', word_sentiment_associations: 'Word Sentiment Associations', asset_distribution: 'Asset Distribution', data_quality: 'Data Quality - Text Length Distribution', image_classification: 'Image Classification Distribution', image_grid: 'Sample Images by Class', image_overview: 'Image Data Overview', image_statistics: 'Image Statistics', embedding_visualization: 'Image Embedding Visualization', class_separability: 'Class Separability Analysis', class_similarity_matrix: 'Inter-Class Similarity Matrix (ResNet18)', nearest_neighbors: 'Nearest Neighbors Analysis (ResNet18)', duplicate_detection: 'Duplicate Detection', anomaly_detection: 'Anomaly Detection', dataset_overview: 'Dataset Overview', train_test_distribution: 'Train / Valid / Test Split', objects_per_image: 'Objects per Image' };
             if (data.images && data.images.length > 0) {
                 data.images.forEach((item, i) => {
                     if (item.type === 'overview') return;
@@ -2738,7 +2834,13 @@
                     const safeTitle = xaiEsc(title);
                     const body = `<h4><div class="card-icon">📊</div>${safeTitle}</h4>`
                         + (takeaway ? `<p class="plot-takeaway">${xaiEsc(takeaway)}</p>` : `<p class="plot-takeaway" style="color:#6b7280;">Click the chart to view it full size.</p>`);
-                    if (imgSrc) card.innerHTML = `<img src="${imgSrc}" alt="${safeTitle}" title="Click to enlarge" style="cursor: zoom-in;" onclick="openImageModal('${imgSrc}', '${safeTitle.replace(/'/g, "\\'")}')">` + body;
+                    if (imgSrc) {
+                        card.innerHTML = `<img src="${imgSrc}" alt="${safeTitle}" title="Click to enlarge" role="button" tabindex="0" style="cursor: zoom-in;">` + body;
+                        const img = card.querySelector('img');
+                        const open = () => openImageModal(imgSrc, safeTitle);
+                        img.onclick = open;
+                        img.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+                    }
                     else card.innerHTML = body + `<p class="plot-takeaway" style="color:#b91c1c;">Chart image unavailable.</p>`;
                     container.appendChild(card);
                 });
@@ -2748,7 +2850,11 @@
         function updateSummaryStats(data) {
             document.getElementById('summaryStats').style.display = 'block';
             document.getElementById('totalViz').textContent = data.images ? data.images.length : 0;
-            if (data.data_shape) document.getElementById('dataShape').textContent = data.data_shape;
+            if (data.data_shape) {
+                const shp = Array.isArray(data.data_shape) ? data.data_shape : String(data.data_shape).split(/[,x×]/).map(s => s.trim());
+                document.getElementById('dataShape').textContent = shp.length >= 2
+                    ? Number(shp[0]).toLocaleString() + ' × ' + shp[1] : String(data.data_shape);
+            }
             if (data.columns_count) document.getElementById('totalColumns').textContent = data.columns_count;
             if (data.overview_stats) {
                 const s = data.overview_stats;
@@ -2785,11 +2891,27 @@
         }
         
         function openImageModal(imageSrc, title) {
+            const opener = document.activeElement;
             const modal = document.createElement('div');
-            modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 10000; cursor: pointer;';
-            modal.innerHTML = `<div style="background: white; padding: 20px; border-radius: 8px; max-width: 90%; max-height: 90%; overflow: auto;"><h3 style="margin-bottom: 16px;">${title}</h3><img src="${imageSrc}" style="max-width: 100%; height: auto;" alt="${title}"></div>`;
-            modal.onclick = () => document.body.removeChild(modal);
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-label', title);
+            modal.style.cssText = 'position: fixed; inset: 0; background: rgba(15,23,42,0.8); display: flex; justify-content: center; align-items: center; z-index: 10000; padding: 16px;';
+            modal.innerHTML = '<div style="position:relative; background:white; padding:20px; border-radius:10px; max-width:min(1100px, 100%); max-height:92vh; overflow:auto;">'
+                + '<button type="button" aria-label="Close" style="position:absolute; top:10px; right:12px; border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; font-size:1.1rem; cursor:pointer;">×</button>'
+                + '<h3 style="margin:0 40px 14px 0;">' + title + '</h3>'
+                + '<img src="' + imageSrc + '" style="max-width:100%; height:auto; display:block;" alt="' + title + '"></div>';
+            const close = () => {
+                document.removeEventListener('keydown', onKey);
+                modal.remove();
+                if (opener && opener.focus) opener.focus();
+            };
+            const onKey = e => { if (e.key === 'Escape') close(); };
+            modal.addEventListener('click', e => { if (e.target === modal) close(); });
+            modal.querySelector('button').onclick = close;
+            document.addEventListener('keydown', onKey);
             document.body.appendChild(modal);
+            modal.querySelector('button').focus();
         }
         
         function sendChatMessage() {
@@ -2802,18 +2924,41 @@
                 scrollToBottom();
                 fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: msg }) })
                     .then(r => r.json())
-                    .then(d => { document.getElementById('typingIndicator').classList.remove('show'); addMessage(d.error ? 'Error: ' + d.error : d.answer, 'bot'); })
-                    .catch(e => { document.getElementById('typingIndicator').classList.remove('show'); addMessage('Error: ' + e.message, 'bot'); });
+                    .then(d => { document.getElementById('typingIndicator').classList.remove('show');
+                        if (d.error) addMessage('⚠️ ' + friendlyError(d.error) + ' The first question after a restart can be slower; please try again.', 'bot', true);
+                        else addMessage(d.answer, 'bot'); })
+                    .catch(e => { document.getElementById('typingIndicator').classList.remove('show'); addMessage('⚠️ ' + friendlyError(e.message), 'bot', true); });
             }
         }
         
         function askQuestion(q) { document.getElementById('chatInput').value = q; sendChatMessage(); }
         function handleChatKeyPress(e) { if (e.key === 'Enter') sendChatMessage(); }
         
-        function addMessage(text, sender) {
+        /** Safe, minimal Markdown for chat answers: escape first, then headings, bold, bullets. */
+        function renderChatMarkdown(text) {
+            const lines = xaiEsc(text || '').split('\n');
+            let html = '', inList = false;
+            const inline = s => s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+            lines.forEach(raw => {
+                const line = raw.trim();
+                const bullet = line.match(/^[-*•]\s+(.*)$/) || line.match(/^\d+[.)]\s+(.*)$/);
+                if (bullet) {
+                    if (!inList) { html += '<ul style="margin:4px 0 4px 18px; padding:0;">'; inList = true; }
+                    html += '<li>' + inline(bullet[1]) + '</li>';
+                    return;
+                }
+                if (inList) { html += '</ul>'; inList = false; }
+                if (!line) { html += '<div style="height:6px;"></div>'; return; }
+                const h = line.match(/^#{1,6}\s+(.*)$/);
+                html += h ? '<div style="font-weight:600; margin-top:4px;">' + inline(h[1]) + '</div>' : '<div>' + inline(line) + '</div>';
+            });
+            if (inList) html += '</ul>';
+            return html;
+        }
+
+        function addMessage(text, sender, isError) {
             const container = document.getElementById('chatMessages');
-            const displayText = sender === 'bot' ? stripMarkdown(text) : text;
-            const htmlText = displayText.replace(/\n/g, '<br>');
+            const htmlText = sender === 'bot' && !isError ? renderChatMarkdown(text) : xaiEsc(text).replace(/\n/g, '<br>');
             const av = sender === 'user' ? currentUsername.charAt(0).toUpperCase() : 'AI';
             const tm = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
             const w = document.createElement('div');

@@ -89,6 +89,23 @@ def _proxy_get(url: str, params: dict = None, timeout: int = 15):
     return requests.get(url, params=params, headers=_auth_headers(), timeout=timeout)
 
 
+def _minio_client(endpoint, access_key, secret_key, secure):
+    """RustFS/MinIO client with timeouts, so an unreachable store fails fast."""
+    import urllib3
+    from minio import Minio
+    return Minio(
+        endpoint, access_key=access_key, secret_key=secret_key, secure=secure,
+        http_client=urllib3.PoolManager(
+            timeout=urllib3.Timeout(
+                connect=float(os.environ.get("STORAGE_CONNECT_TIMEOUT", "5")),
+                read=float(os.environ.get("STORAGE_READ_TIMEOUT", "60")),
+            ),
+            retries=urllib3.Retry(total=2, backoff_factor=0.5, status_forcelist=[500, 502, 503, 504]),
+            maxsize=10,
+        ),
+    )
+
+
 def _list_local_datasets():
     """Scan uploads for tabular files and image-folder datasets."""
     datasets = []
@@ -599,7 +616,7 @@ def xai_uc1_list_images():
             bucket = os.environ.get("UC1_BUCKET", "uc1-robotics")
             prefix = "train/images/"
 
-        client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+        client = _minio_client(endpoint, access_key, secret_key, secure)
         images = []
         for obj in client.list_objects(bucket, prefix=prefix, recursive=True):
             if obj.object_name and not getattr(obj, "is_dir", False) and obj.object_name.lower().endswith(
@@ -624,7 +641,7 @@ def xai_uc1_get_image(object_name):
         secure = os.environ.get("RESTFS_SECURE", "true").lower() == "true"
         bucket = request.args.get("bucket") or os.environ.get("UC1_BUCKET", "uc1-robotics")
 
-        client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+        client = _minio_client(endpoint, access_key, secret_key, secure)
         resp = client.get_object(bucket, object_name)
         data = resp.read()
         resp.close()
@@ -814,7 +831,7 @@ def _read_uc1_image_bytes_from_ref(image_ref: str) -> Optional[bytes]:
     secure = os.environ.get("RESTFS_SECURE", "true").lower() == "true"
     bucket, obj_name = _parse_minio_ref(image_ref)
     try:
-        client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+        client = _minio_client(endpoint, access_key, secret_key, secure)
         resp = client.get_object(bucket, obj_name)
         data = resp.read()
         resp.close()
@@ -856,7 +873,7 @@ def _ensure_minio_ref_for_uc1_saliency(image_ref: str) -> str:
         access_key = os.environ.get("RESTFS_ACCESS_KEY", "")
         secret_key = os.environ.get("RESTFS_SECRET_KEY", "")
         secure = os.environ.get("RESTFS_SECURE", "true").lower() == "true"
-        client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+        client = _minio_client(endpoint, access_key, secret_key, secure)
         uc1_bucket = os.environ.get("UC1_BUCKET", "uc1-robotics")
         key = f"{_user_id()}/xai_temp/{uuid.uuid4().hex}.jpg"
         client.put_object(uc1_bucket, key, io.BytesIO(b), length=len(b), content_type="image/jpeg")
@@ -867,7 +884,7 @@ def _ensure_minio_ref_for_uc1_saliency(image_ref: str) -> str:
     secret_key = os.environ.get("RESTFS_SECRET_KEY", "")
     secure = os.environ.get("RESTFS_SECURE", "true").lower() == "true"
     bucket, obj_name = _parse_minio_ref(image_ref)
-    client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+    client = _minio_client(endpoint, access_key, secret_key, secure)
     try:
         client.stat_object(bucket, obj_name)
         return image_ref
@@ -1217,7 +1234,7 @@ def xai_uc3_plot():
         access_key = os.environ.get("RESTFS_ACCESS_KEY", "")
         secret_key = os.environ.get("RESTFS_SECRET_KEY", "")
         secure = os.environ.get("RESTFS_SECURE", "true").lower() == "true"
-        client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+        client = _minio_client(endpoint, access_key, secret_key, secure)
         resp = client.get_object(bucket, key)
         data = resp.read()
         resp.close()

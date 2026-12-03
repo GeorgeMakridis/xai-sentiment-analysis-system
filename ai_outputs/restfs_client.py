@@ -60,12 +60,22 @@ def _get_client():
 
     try:
         from minio import Minio
+        import urllib3
+        # Timeouts so an unreachable RustFS fails fast instead of hanging requests
         _client = Minio(
             RESTFS_ENDPOINT,
             access_key=RESTFS_ACCESS_KEY,
             secret_key=RESTFS_SECRET_KEY,
             secure=RESTFS_SECURE,
             region=RESTFS_REGION,
+            http_client=urllib3.PoolManager(
+                timeout=urllib3.Timeout(
+                    connect=float(os.environ.get("STORAGE_CONNECT_TIMEOUT", "5")),
+                    read=float(os.environ.get("STORAGE_READ_TIMEOUT", "60")),
+                ),
+                retries=urllib3.Retry(total=2, backoff_factor=0.5, status_forcelist=[500, 502, 503, 504]),
+                maxsize=10,
+            ),
         )
         # Ensure buckets exist
         for bucket in ALL_BUCKETS:
@@ -75,13 +85,44 @@ def _get_client():
         logger.info("RustFS client initialised -> %s (secure=%s)", RESTFS_ENDPOINT, RESTFS_SECURE)
         return _client
     except Exception as exc:
+        _note_failure(exc)
         logger.warning("RustFS unavailable (%s) – falling back to local FS", exc)
         return None
 
 
 def is_available() -> bool:
     """True when the RustFS endpoint is reachable."""
+    if _circuit_open():
+        return False
     return _get_client() is not None
+
+
+# ---------------------------------------------------------------------------
+# Circuit breaker: after a connection failure, skip RustFS for a cool-down
+# instead of paying the full timeout on every call (a dataset analysis makes
+# ~4 storage calls per chart; with RustFS down that was minutes of waiting).
+# ---------------------------------------------------------------------------
+_down_until = 0.0
+_COOLDOWN_S = float(os.environ.get("RESTFS_COOLDOWN_S", "60"))
+
+
+def _circuit_open() -> bool:
+    import time
+    return time.monotonic() < _down_until
+
+
+def _note_failure(exc: Exception) -> None:
+    """Open the circuit when the failure is about reaching the server."""
+    global _down_until
+    import time
+    import urllib3
+    connection_errors = (urllib3.exceptions.MaxRetryError, urllib3.exceptions.NewConnectionError,
+                         urllib3.exceptions.TimeoutError, urllib3.exceptions.ProtocolError,
+                         ConnectionError, TimeoutError)
+    if isinstance(exc, connection_errors):
+        if not _circuit_open():
+            logger.warning("RustFS unreachable – skipping storage for %.0fs", _COOLDOWN_S)
+        _down_until = time.monotonic() + _COOLDOWN_S
 
 
 # ---------------------------------------------------------------------------
@@ -92,7 +133,7 @@ def put_bytes(bucket: str, key: str, data: bytes,
               content_type: str = "application/octet-stream",
               metadata: Optional[Dict[str, str]] = None) -> bool:
     """Upload raw bytes. Returns True on success."""
-    client = _get_client()
+    client = None if _circuit_open() else _get_client()
     if client is None:
         return False
     try:
@@ -104,13 +145,14 @@ def put_bytes(bucket: str, key: str, data: bytes,
         )
         return True
     except Exception as exc:
+        _note_failure(exc)
         logger.warning("put_bytes failed bucket=%s key=%s: %s", bucket, key, exc)
         return False
 
 
 def get_bytes(bucket: str, key: str) -> Optional[bytes]:
     """Download raw bytes. Returns None on failure."""
-    client = _get_client()
+    client = None if _circuit_open() else _get_client()
     if client is None:
         return None
     try:
@@ -120,18 +162,20 @@ def get_bytes(bucket: str, key: str) -> Optional[bytes]:
         resp.release_conn()
         return data
     except Exception as exc:
+        _note_failure(exc)
         logger.warning("get_bytes failed bucket=%s key=%s: %s", bucket, key, exc)
         return None
 
 
 def delete_object(bucket: str, key: str) -> bool:
-    client = _get_client()
+    client = None if _circuit_open() else _get_client()
     if client is None:
         return False
     try:
         client.remove_object(bucket, key)
         return True
     except Exception as exc:
+        _note_failure(exc)
         logger.warning("delete_object failed: %s", exc)
         return False
 
@@ -139,7 +183,7 @@ def delete_object(bucket: str, key: str) -> bool:
 def list_objects(bucket: str, prefix: str = "",
                  recursive: bool = True) -> List[Dict[str, Any]]:
     """List objects with a given prefix. Returns list of dicts."""
-    client = _get_client()
+    client = None if _circuit_open() else _get_client()
     if client is None:
         return []
     try:
@@ -153,6 +197,7 @@ def list_objects(bucket: str, prefix: str = "",
             })
         return results
     except Exception as exc:
+        _note_failure(exc)
         logger.warning("list_objects failed: %s", exc)
         return []
 

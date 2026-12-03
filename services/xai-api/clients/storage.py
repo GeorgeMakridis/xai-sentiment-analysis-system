@@ -4,8 +4,27 @@ import io
 import re
 from typing import List
 
+import os
+
+import urllib3
 from minio import Minio
 import config
+
+
+def bounded_http_client() -> urllib3.PoolManager:
+    """HTTP client with timeouts, so an unreachable RustFS fails fast instead of hanging.
+
+    Without this, the minio SDK waits indefinitely and a single request can block
+    a worker (and the user's spinner) for minutes.
+    """
+    return urllib3.PoolManager(
+        timeout=urllib3.Timeout(
+            connect=float(os.getenv("STORAGE_CONNECT_TIMEOUT", "5")),
+            read=float(os.getenv("STORAGE_READ_TIMEOUT", "60")),
+        ),
+        retries=urllib3.Retry(total=2, backoff_factor=0.5, status_forcelist=[500, 502, 503, 504]),
+        maxsize=10,
+    )
 
 
 def _natural_key(name: str) -> list:
@@ -20,6 +39,7 @@ class StorageClient:
             access_key=config.MINIO_ACCESS_KEY,
             secret_key=config.MINIO_SECRET_KEY,
             secure=config.MINIO_SECURE,
+            http_client=bounded_http_client(),
         )
 
     def get_object_bytes(self, bucket: str, object_name: str) -> bytes:

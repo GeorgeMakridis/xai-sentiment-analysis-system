@@ -215,7 +215,9 @@ def _init_legacy(app: Flask) -> None:
                 session["roles"] = ["admin"] if username == "admin" else ["analyst"]
                 session["auth_mode"] = "legacy"
                 return redirect("/")
-            return render_template("login.html", error="Invalid credentials")
+            # Keep the username so only the password has to be re-typed
+            return render_template("login.html", error="Incorrect username or password.",
+                                   username=username), 401
         return render_template("login.html")
 
     @app.route("/logout")

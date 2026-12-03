@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>XAI Dashboard - Login</title>
+    <title>Sign in · EXTRA-BRAIN XAI Dashboard</title>
     <style>
         * {
             margin: 0;
@@ -109,25 +109,27 @@
 <body>
     <div class="login-container">
         <div class="login-header">
-            <h1>XAI Dashboard</h1>
-            <p>Sign in to access your explainable AI workspace</p>
+            <h1>EXTRA-BRAIN XAI Dashboard</h1>
+            <p>Sign in to explain how conventional and brain-like AI models decide</p>
         </div>
-        
+
         {% if error %}
-        <div class="error-message">
+        <div class="error-message" role="alert">
             {{ error }}
         </div>
         {% endif %}
-        
+
         <form method="POST">
             <div class="form-group">
                 <label for="username">Username</label>
-                <input type="text" id="username" name="username" required>
+                <input type="text" id="username" name="username" autocomplete="username" required
+                       value="{{ username or '' }}" {% if not username %}autofocus{% endif %}>
             </div>
-            
+
             <div class="form-group">
                 <label for="password">Password</label>
-                <input type="password" id="password" name="password" required>
+                <input type="password" id="password" name="password" autocomplete="current-password" required
+                       {% if username %}autofocus{% endif %}>
             </div>
             
             <button type="submit" class="login-btn">Sign In</button>

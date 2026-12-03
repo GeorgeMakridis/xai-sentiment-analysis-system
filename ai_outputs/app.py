@@ -83,7 +83,37 @@ class VectorDatabase:
         self.collections[user_id]['documents'].append(text)
         self.collections[user_id]['embeddings'].append(embedding)
         self.collections[user_id]['metadata'].append(metadata)
-    
+
+    def add_documents(self, user_id: str, items: List[tuple], batch_size: int = 100):
+        """Add many (text, metadata) documents, embedding them in batches.
+
+        One OpenAI request per ``batch_size`` texts instead of one per text;
+        rehydrating a user's index after a restart otherwise takes minutes.
+        """
+        if user_id not in self.collections:
+            self.create_user_collection(user_id)
+        for start in range(0, len(items), batch_size):
+            chunk = items[start:start + batch_size]
+            texts = [t for t, _ in chunk]
+            for (text, meta), emb in zip(chunk, self._get_embeddings(texts)):
+                self.collections[user_id]['documents'].append(text)
+                self.collections[user_id]['embeddings'].append(emb)
+                self.collections[user_id]['metadata'].append(meta)
+
+    def _get_embeddings(self, texts: List[str]) -> List[List[float]]:
+        """Batch version of _get_embedding (same model, same fallbacks)."""
+        if not texts:
+            return []
+        if openai_client is None:
+            return [self._get_embedding(t) for t in texts]
+        try:
+            response = openai_client.embeddings.create(input=texts, model="text-embedding-ada-002")
+            by_index = sorted(response.data, key=lambda d: d.index)
+            return [d.embedding for d in by_index]
+        except Exception as e:
+            print(f"Error getting batch embeddings ({len(texts)} texts): {e}; falling back to one by one")
+            return [self._get_embedding(t) for t in texts]
+
     def search(self, user_id: str, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
         """Search for relevant documents"""
         if user_id not in self.collections:
@@ -179,28 +209,38 @@ def _rehydrate_user_from_restfs(user_id: str) -> int:
         # Fallback: try to reload from plots_registry on local disk
         return _rehydrate_from_local_registry(user_id)
 
-    count = 0
+    from concurrent.futures import ThreadPoolExecutor
+
+    items: List[tuple] = []
+    seen_ids = set()
     try:
         objects = _restfs.list_objects(_restfs.BUCKET_METADATA,
                                        prefix=f"{user_id}/", recursive=True)
-        for obj in objects:
-            key = obj.get("key", "")
-            # Skip the registry file itself and non-JSON files
-            if not key.endswith(".json") or key.endswith("plots_registry.json"):
-                continue
-            raw = _restfs.get_bytes(_restfs.BUCKET_METADATA, key)
-            if raw is None:
-                continue
+        # Skip the registry file itself and non-JSON files
+        keys = [o.get("key", "") for o in objects]
+        keys = [k for k in keys if k.endswith(".json") and not k.endswith("plots_registry.json")]
+
+        def _fetch(key):
             try:
-                meta = json.loads(raw.decode("utf-8"))
-                # Build embedding text from metadata
-                doc_text = metadata_to_vector_text(meta)
-                doc_meta = metadata_to_vector_meta(meta)
-                doc_meta["source"] = "rehydrated_from_restfs"
-                vector_db.add_document(user_id, doc_text, doc_meta)
-                count += 1
+                raw = _restfs.get_bytes(_restfs.BUCKET_METADATA, key)
+                return json.loads(raw.decode("utf-8")) if raw is not None else None
             except Exception:
-                continue
+                return None
+
+        # RustFS is remote: fetch in parallel instead of one request after another
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for meta in pool.map(_fetch, keys):
+                if not meta:
+                    continue
+                try:
+                    doc_text = metadata_to_vector_text(meta)
+                    doc_meta = metadata_to_vector_meta(meta)
+                    doc_meta["source"] = "rehydrated_from_restfs"
+                    items.append((doc_text, doc_meta))
+                    if meta.get("plot_id"):
+                        seen_ids.add(meta["plot_id"])
+                except Exception:
+                    continue
     except Exception as exc:
         logger.warning("RustFS rehydration failed for %s: %s", user_id, exc)
 
@@ -209,9 +249,9 @@ def _rehydrate_user_from_restfs(user_id: str) -> int:
         registry = load_registry(user_id)
         for meta in registry:
             pid = meta.get("plot_id", "")
-            if not pid:
-                continue
-            # Avoid duplicates — check if already indexed
+            if not pid or pid in seen_ids:
+                continue  # already indexed from its own JSON
+            seen_ids.add(pid)
             title = meta.get("title", "")
             plot_type = meta.get("plot_type", "")
             doc_text = metadata_to_vector_text(meta) if meta.get("summary_for_rag") else (
@@ -229,14 +269,14 @@ def _rehydrate_user_from_restfs(user_id: str) -> int:
                 "summary_text": (meta.get("plot_summary") or {}).get("summary_text", ""),
                 "image_ref": meta.get("image_ref", ""),
             }
-            vector_db.add_document(user_id, doc_text, doc_meta)
-            count += 1
+            items.append((doc_text, doc_meta))
     except Exception:
         pass
 
-    if count:
-        logger.info("Rehydrated %d plots into Vector DB for user %s from RustFS", count, user_id)
-    return count
+    if items:
+        vector_db.add_documents(user_id, items)
+        logger.info("Rehydrated %d plots into Vector DB for user %s from RustFS", len(items), user_id)
+    return len(items)
 
 
 def _rehydrate_from_local_registry(user_id: str) -> int:

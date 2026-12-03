@@ -540,6 +540,56 @@ def get_samples(user_id):
         return jsonify({'error': str(e)}), 500
 
 
+def _image_takeaways(df, label_col, generator):
+    """Plain-language one-liners for the image dataset charts (keyed by plot type)."""
+    out = {}
+    n = len(df)
+    counts = None
+    try:
+        counts = generator.expand_multilabel_counts(df)
+    except Exception:
+        counts = None
+    if (counts is None or len(counts) == 0) and label_col and label_col in df.columns:
+        counts = df[label_col].dropna().astype(str).value_counts()
+    if counts is not None:
+        # Placeholder labels are not real classes
+        counts = counts[[str(k).strip().lower() not in ('unknown', 'none', 'nan', '', '-1') for k in counts.index]]
+    n_classes = int(len(counts)) if counts is not None else 0
+    plural = lambda k, w: f"{k} {w}" + ("" if k == 1 else "s")
+    out['dataset_overview'] = (f"{plural(n, 'image')} across {plural(n_classes, 'class').replace('classs', 'classes')}."
+                               if n_classes else f"{plural(n, 'image')}; no class labels found.")
+    if n_classes == 0:
+        out['image_classification'] = "No class labels found: the images are unlabelled, so there is no class balance to show."
+        out['image_grid'] = "A sample of the images (unlabelled)."
+    elif n_classes == 1:
+        out['image_classification'] = f"All labelled images belong to one class: {counts.index[0]} ({int(counts.iloc[0]):,})."
+        out['image_grid'] = f"Example images of {counts.index[0]}."
+    else:
+        top, low = counts.idxmax(), counts.idxmin()
+        ratio = counts.max() / max(counts.min(), 1)
+        out['image_classification'] = (
+            f"Most common class: {top} ({int(counts.max()):,}); rarest: {low} ({int(counts.min()):,})"
+            + (f" — about {ratio:.0f}× imbalance, so per-class results need care." if ratio >= 3 else ".")
+        )
+        out['image_grid'] = f"Example images for {min(n_classes, 8)} of {n_classes} classes."
+    if 'split' in df.columns:
+        sc = df['split'].astype(str).value_counts()
+        if len(sc) == 1:
+            out['train_test_distribution'] = f"No train / validation / test split: all {n:,} images are in one set ({sc.index[0]})."
+        else:
+            out['train_test_distribution'] = "Split: " + ", ".join(f"{k} {v:,} ({v / max(n, 1):.0%})" for k, v in sc.items()) + "."
+    if 'num_objects' in df.columns:
+        no = pd.to_numeric(df['num_objects'], errors='coerce').dropna()
+        if len(no) and no.max() == 0:
+            out['objects_per_image'] = "No object annotations (bounding boxes) in this dataset."
+        elif len(no):
+            empty = int((no == 0).sum())
+            out['objects_per_image'] = (f"On average {no.mean():.1f} labelled objects per image (max {int(no.max())})"
+                                        + (f"; {empty:,} images have none." if empty else "."))
+    out['image_statistics'] = "Size, brightness and colour statistics of the images, to spot outliers or mixed sources."
+    return out
+
+
 @app.route('/data-statistics', methods=['POST'])
 def data_statistics():
     """Generate and return basic overview plot automatically. Additional plots can be requested via plot selection."""
@@ -787,6 +837,14 @@ def data_statistics():
 
                 print(f"DEBUG: Generated {len(base64_images)} image visualizations")
                 print(f"DEBUG: Image types: {[img.get('type', 'unknown') for img in base64_images]}")
+                # One-line takeaways for the dashboard cards, from the same dataframe
+                try:
+                    takeaways = _image_takeaways(df, label_col, generator)
+                    for entry in base64_images:
+                        if not entry.get('summary') and takeaways.get(entry.get('type')):
+                            entry['summary'] = takeaways[entry['type']]
+                except Exception as e:
+                    print(f"image takeaways failed: {e}")
                 return jsonify({
                     'user_id': user_id,
                     'data_type': data_type,

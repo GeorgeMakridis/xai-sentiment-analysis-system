@@ -24,6 +24,21 @@ import config
 
 app = FastAPI(title="xai-api")
 
+
+# RustFS unreachable (timeouts / refused): answer 503 with a clear message instead
+# of a bare 500, so the dashboard can tell the user what is wrong.
+import urllib3  # noqa: E402
+from fastapi import Request  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+
+
+@app.exception_handler(urllib3.exceptions.HTTPError)
+async def _storage_unreachable(_request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": f"RustFS storage unreachable ({type(exc).__name__}); try again later"},
+    )
+
 storage = StorageClient()
 model = ModelClient()
 
