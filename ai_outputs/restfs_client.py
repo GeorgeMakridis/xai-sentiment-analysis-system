@@ -106,9 +106,35 @@ _down_until = 0.0
 _COOLDOWN_S = float(os.environ.get("RESTFS_COOLDOWN_S", "60"))
 
 
+_failures = 0
+_PROBE_TIMEOUT_S = float(os.environ.get("RESTFS_PROBE_TIMEOUT_S", "2"))
+
+
 def _circuit_open() -> bool:
+    """True while storage should be skipped.
+
+    After the cool-down, one quick TCP probe (2 s) decides whether to try again,
+    instead of letting the next user request pay the full connect timeout and
+    retries (~17 s). While the server stays down the cool-down grows to 5 min.
+    """
+    global _down_until, _failures
+    import socket
     import time
-    return time.monotonic() < _down_until
+    if _down_until == 0.0:
+        return False
+    if time.monotonic() < _down_until:
+        return True
+    host = RESTFS_ENDPOINT.split("://")[-1].split("/")[0]
+    host, _, port = host.partition(":")
+    try:
+        socket.create_connection((host, int(port or (443 if RESTFS_SECURE else 80))), timeout=_PROBE_TIMEOUT_S).close()
+    except OSError:
+        _failures += 1
+        _down_until = time.monotonic() + min(_COOLDOWN_S * (2 ** min(_failures, 3)), 300.0)
+        return True
+    _down_until, _failures = 0.0, 0
+    logger.info("RustFS reachable again")
+    return False
 
 
 def _note_failure(exc: Exception) -> None:

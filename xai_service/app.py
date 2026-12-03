@@ -24,6 +24,9 @@ import torch
 from lime.lime_text import LimeTextExplainer
 import requests
 
+import chart_theme
+chart_theme.apply()  # one look for every matplotlib / Plotly chart
+
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -700,7 +703,7 @@ def data_statistics():
                         fig = go.Figure(data=[go.Bar(
                             x=[str(i) for i in multi.index.tolist()],
                             y=multi.values.tolist(),
-                            marker_color='steelblue',
+                            marker_color='#1f5fae',
                             text=multi.values.tolist(),
                             textposition='outside',
                         )])
@@ -822,7 +825,7 @@ def data_statistics():
                             f'Image Data Loaded\nTotal Images: {len(df)}\nColumns: {", ".join(map(str, df.columns[:10]))}',
                             ha='center', va='center', fontsize=12,
                             transform=plt.gca().transAxes,
-                            bbox=dict(boxstyle="round,pad=1", facecolor="lightblue", alpha=0.8),
+                            bbox=dict(boxstyle="round,pad=1", facecolor="#f5f7fa", alpha=0.8),
                         )
                         plt.title('📸 Image Data Overview', fontsize=14, fontweight='bold')
                         plt.axis('off')
@@ -962,7 +965,7 @@ def data_statistics():
             if (generate_all or 'sentiment_distribution' in plot_types) and sentiment_col:
                 try:
                     plt.figure(figsize=(12, 6))
-                    plt.hist(df[sentiment_col], bins=20, alpha=0.7, edgecolor='black', color='lightcoral')
+                    plt.hist(df[sentiment_col], bins=20, alpha=0.7, edgecolor='#ffffff', color=chart_theme.PRIMARY)
                     plt.title('Sentiment Distribution (Titles)', fontsize=14, fontweight='bold')
                     plt.xlabel('Sentiment Score', fontsize=12)
                     plt.ylabel('Count', fontsize=12)
@@ -1028,7 +1031,7 @@ def data_statistics():
                         words, counts = zip(*top)
                         
                         plt.figure(figsize=(12, 8))
-                        colors = plt.cm.viridis(np.linspace(0, 1, len(words)))
+                        colors = [chart_theme.PRIMARY] * len(words)  # length already shows magnitude
                         bars = plt.barh(range(len(words)), counts, color=colors)
                         plt.yticks(range(len(words)), words)
                         plt.xlabel('Frequency in Article Titles', fontsize=12)
@@ -1080,7 +1083,7 @@ def data_statistics():
                     
                     # Positive words
                     pos_words, pos_scores = zip(*pos)
-                    bars1 = ax1.barh(range(len(pos_words)), pos_scores, color='green', alpha=0.7)
+                    bars1 = ax1.barh(range(len(pos_words)), pos_scores, color='#008300', alpha=0.7)
                     ax1.set_yticks(range(len(pos_words)))
                     ax1.set_yticklabels(pos_words)
                     ax1.set_xlabel('Sentiment Score', fontsize=12)
@@ -1095,7 +1098,7 @@ def data_statistics():
                     
                     # Negative words
                     neg_words, neg_scores = zip(*neg)
-                    bars2 = ax2.barh(range(len(neg_words)), neg_scores, color='red', alpha=0.7)
+                    bars2 = ax2.barh(range(len(neg_words)), neg_scores, color='#e34948', alpha=0.7)
                     ax2.set_yticks(range(len(neg_words)))
                     ax2.set_yticklabels(neg_words)
                     ax2.set_xlabel('Sentiment Score', fontsize=12)
@@ -1138,7 +1141,7 @@ def data_statistics():
                 try:
                     asset_counts = df[asset_col].value_counts().head(20)
                     plt.figure(figsize=(14, 10))
-                    colors = plt.cm.Set3(np.linspace(0, 1, len(asset_counts)))
+                    colors = [chart_theme.PRIMARY] * len(asset_counts)
                     bars = plt.barh(range(len(asset_counts)), asset_counts.values, color=colors)
                     plt.yticks(range(len(asset_counts)), asset_counts.index)
                     plt.xlabel('Number of Articles', fontsize=12)
@@ -1173,7 +1176,7 @@ def data_statistics():
                     text_lengths = df[title_col].astype(str).str.len()
 
                     # Create histogram
-                    plt.hist(text_lengths, bins=30, alpha=0.7, color='skyblue', edgecolor='black')
+                    plt.hist(text_lengths, bins=30, alpha=0.7, color='#1f5fae', edgecolor='#ffffff')
                     plt.xlabel('Text Length (characters)', fontsize=12)
                     plt.ylabel('Frequency', fontsize=12)
                     plt.title('Text Length Distribution', fontsize=14, fontweight='bold')
@@ -1184,10 +1187,10 @@ def data_statistics():
                     std_len = text_lengths.std()
                     median_len = text_lengths.median()
                     
-                    plt.axvline(mean_len, color='red', linestyle='--', linewidth=2, label=f'Mean: {mean_len:.1f}')
-                    plt.axvline(median_len, color='green', linestyle='--', linewidth=2, label=f'Median: {median_len:.1f}')
-                    plt.axvline(mean_len + std_len, color='orange', linestyle='--', linewidth=2, label=f'+1σ: {mean_len + std_len:.1f}')
-                    plt.axvline(mean_len - std_len, color='orange', linestyle='--', linewidth=2, label=f'-1σ: {mean_len - std_len:.1f}')
+                    plt.axvline(mean_len, color='#e34948', linestyle='--', linewidth=2, label=f'Mean: {mean_len:.1f}')
+                    plt.axvline(median_len, color='#008300', linestyle='--', linewidth=2, label=f'Median: {median_len:.1f}')
+                    plt.axvline(mean_len + std_len, color='#eda100', linestyle='--', linewidth=2, label=f'+1σ: {mean_len + std_len:.1f}')
+                    plt.axvline(mean_len - std_len, color='#eda100', linestyle='--', linewidth=2, label=f'-1σ: {mean_len - std_len:.1f}')
                     plt.legend()
                     
                     # Add summary statistics text box
@@ -1201,7 +1204,7 @@ def data_statistics():
                     
                     plt.text(0.02, 0.98, stats_text, transform=plt.gca().transAxes, 
                             fontsize=10, verticalalignment='top',
-                            bbox=dict(boxstyle="round,pad=0.5", facecolor="lightblue", alpha=0.8))
+                            bbox=dict(boxstyle="round,pad=0.5", facecolor="#f5f7fa", alpha=0.8))
                     
                     plt.tight_layout()
                     data_quality_path = os.path.join(user_results_dir, f"data_quality_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png")
@@ -1251,7 +1254,7 @@ def data_statistics():
                 plt.figure(figsize=(10, 6))
                 plt.text(0.5, 0.5, f'No visualizations could be generated.\nData shape: {df.shape}\nColumns: {", ".join(df.columns[:10])}', 
                         ha='center', va='center', fontsize=12, transform=plt.gca().transAxes,
-                        bbox=dict(boxstyle="round,pad=1", facecolor="lightyellow", alpha=0.8))
+                        bbox=dict(boxstyle="round,pad=1", facecolor="#f5f7fa", alpha=0.8))
                 plt.title('Data Statistics - No Plots Available', fontsize=14, fontweight='bold')
                 plt.axis('off')
                 fallback_path = os.path.join(user_results_dir, f"fallback_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png")
@@ -1429,7 +1432,7 @@ def generate_enhanced_attention_analysis(example_text, user_id):
         top_tokens_scores = [score for _, score in top_tokens]
         
         bars = ax2.barh(range(len(top_tokens_names)), top_tokens_scores, 
-                        color=plt.cm.viridis(np.linspace(0, 1, len(top_tokens_names))))
+                        color=chart_theme.PRIMARY)
         
         # Add value annotations on bars
         for i, (bar, score) in enumerate(zip(bars, top_tokens_scores)):
@@ -1449,10 +1452,10 @@ def generate_enhanced_attention_analysis(example_text, user_id):
         attention_flat = avg_attention.flatten()
         
         # Create histogram of attention scores
-        ax3.hist(attention_flat, bins=30, alpha=0.7, color='skyblue', edgecolor='black')
-        ax3.axvline(max_attention_score, color='red', linestyle='--', 
+        ax3.hist(attention_flat, bins=30, alpha=0.7, color='#1f5fae', edgecolor='#ffffff')
+        ax3.axvline(max_attention_score, color='#e34948', linestyle='--', 
                     label=f'Max: {max_attention_score:.3f}')
-        ax3.axvline(np.mean(attention_flat), color='green', linestyle='--', 
+        ax3.axvline(np.mean(attention_flat), color='#008300', linestyle='--', 
                     label=f'Mean: {np.mean(attention_flat):.3f}')
         
         ax3.set_xlabel('Attention Score', fontsize=10)
@@ -1706,7 +1709,7 @@ def generate_lag_importance_analysis(model, X, feature_names, user_id):
             lag_values = list(lags.keys())
             importance_values = list(lags.values())
             
-            axes[idx].bar(lag_values, importance_values, alpha=0.7, color='skyblue')
+            axes[idx].bar(lag_values, importance_values, alpha=0.7, color='#1f5fae')
             axes[idx].set_title(f'{stock} - Lag Importance')
             axes[idx].set_xlabel('Lag (days)')
             axes[idx].set_ylabel('Importance')
@@ -1858,7 +1861,7 @@ def generate_individual_predictions(model, X, feature_names, user_id):
                 contributions = [x[1] for x in exp.as_list()]
                 
                 # Plot
-                colors = ['green' if c > 0 else 'red' for c in contributions]
+                colors = [chart_theme.POSITIVE if c > 0 else chart_theme.NEGATIVE for c in contributions]
                 bars = axes[idx].barh(range(len(features)), contributions, color=colors, alpha=0.7)
                 axes[idx].set_yticks(range(len(features)))
                 axes[idx].set_yticklabels(features)
@@ -1884,7 +1887,7 @@ def generate_individual_predictions(model, X, feature_names, user_id):
                 features = [feature_names[i] for i in top_features]
                 contributions = [importances[i] for i in top_features]
                 
-                colors = ['skyblue'] * len(features)
+                colors = [chart_theme.PRIMARY] * len(features)
                 bars = axes[idx].barh(range(len(features)), contributions, color=colors, alpha=0.7)
                 axes[idx].set_yticks(range(len(features)))
                 axes[idx].set_yticklabels(features)

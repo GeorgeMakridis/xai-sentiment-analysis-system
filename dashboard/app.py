@@ -49,6 +49,27 @@ app.wsgi_app = ProxyFix(
 )
 app.config["PREFERRED_URL_SCHEME"] = os.environ.get("PREFERRED_URL_SCHEME", "http")
 
+
+def _static_version() -> str:
+    """Short hash of the static files, appended as ?v= so browsers can cache them
+    for a long time and still pick up a new release immediately."""
+    import hashlib
+    digest = hashlib.sha1()
+    for root, _dirs, files in sorted(os.walk(app.static_folder)):
+        for name in sorted(files):
+            with open(os.path.join(root, name), "rb") as fh:
+                digest.update(fh.read())
+    return digest.hexdigest()[:10]
+
+
+STATIC_VERSION = _static_version()
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 60 * 60 * 24 * 30  # 30 days; URLs carry ?v=<hash>
+
+
+@app.context_processor
+def _inject_static_version():
+    return {"static_v": STATIC_VERSION}
+
 CORS(app)
 
 # Initialise auth (registers /login, /logout, /callback routes)
@@ -139,6 +160,11 @@ def _resolve_dataset_path(filename: str) -> str:
     folder_candidate = os.path.join(UPLOAD_FOLDER, filename)
     if os.path.isdir(folder_candidate):
         return folder_candidate
+    # An existing plain file name is used as-is: secure_filename() strips a
+    # leading "_", so listed files such as "_xai_export_admin.csv" could not be opened.
+    if filename == os.path.basename(filename) and filename not in (".", "..") \
+            and os.path.isfile(os.path.join(UPLOAD_FOLDER, filename)):
+        return os.path.join(UPLOAD_FOLDER, filename)
     return os.path.join(UPLOAD_FOLDER, secure_filename(filename))
 
 

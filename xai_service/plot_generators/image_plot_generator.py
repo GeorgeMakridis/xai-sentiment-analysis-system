@@ -488,10 +488,10 @@ Respond ONLY with valid JSON, no markdown."""
                     x=0.98, y=0.02,
                     showarrow=False,
                     align="right",
-                    bgcolor="rgba(52, 152, 219, 0.2)",
-                    bordercolor="rgba(52, 152, 219, 0.5)",
+                    bgcolor="rgba(31, 95, 174, 0.12)",
+                    bordercolor="rgba(31, 95, 174, 0.35)",
                     borderwidth=1,
-                    font=dict(size=12, color="#2980b9")
+                    font=dict(size=12, color="#1f5fae")
                 )
                 fig.update_layout(
                     hovermode='closest',
@@ -651,8 +651,8 @@ Respond ONLY with valid JSON, no markdown."""
                 x=0.02, y=0.98,
                 showarrow=False,
                 align="left",
-                bgcolor="rgba(52, 152, 219, 0.2)",
-                bordercolor="rgba(52, 152, 219, 0.5)",
+                bgcolor="rgba(31, 95, 174, 0.12)",
+                bordercolor="rgba(31, 95, 174, 0.35)",
                 borderwidth=1
             )
             return fig
@@ -783,7 +783,7 @@ Respond ONLY with valid JSON, no markdown."""
                     x=class_counts.index.astype(str),
                     y=class_counts.values,
                     name='Count',
-                    marker_color='steelblue',
+                    marker_color='#1f5fae',
                     text=class_counts.values,
                     textposition='outside',
                     hovertemplate='Class: %{x}<br>Count: %{y}<br><extra></extra>'
@@ -797,7 +797,7 @@ Respond ONLY with valid JSON, no markdown."""
                     x=percentages.index.astype(str),
                     y=percentages.values,
                     name='Percentage',
-                    marker_color='lightblue',
+                    marker_color='#86b6ef',
                     text=[f'{p:.1f}%' for p in percentages.values],
                     textposition='outside',
                     hovertemplate='Class: %{x}<br>Percentage: %{text}<br><extra></extra>'
@@ -824,8 +824,8 @@ Respond ONLY with valid JSON, no markdown."""
                 x=0.02, y=0.98,
                 showarrow=False,
                 align="left",
-                bgcolor="rgba(52, 152, 219, 0.15)",
-                bordercolor="rgba(52, 152, 219, 0.5)",
+                bgcolor="rgba(31, 95, 174, 0.12)",
+                bordercolor="rgba(31, 95, 174, 0.35)",
                 borderwidth=2,
                 font=dict(size=11)
             )
@@ -838,8 +838,8 @@ Respond ONLY with valid JSON, no markdown."""
                 x=0.5, y=0.5,
                 showarrow=False,
                 font=dict(size=16),
-                bgcolor="rgba(52, 152, 219, 0.1)",
-                bordercolor="rgba(52, 152, 219, 0.5)",
+                bgcolor="rgba(31, 95, 174, 0.1)",
+                bordercolor="rgba(31, 95, 174, 0.35)",
                 borderwidth=2
             )
             fig.update_layout(title=f"📸 {title} - Image Data", height=400)
@@ -859,10 +859,10 @@ Respond ONLY with valid JSON, no markdown."""
                 x=0.98, y=0.02,
                 showarrow=False,
                 align="right",
-                bgcolor="rgba(52, 152, 219, 0.2)",
-                bordercolor="rgba(52, 152, 219, 0.5)",
+                bgcolor="rgba(31, 95, 174, 0.12)",
+                bordercolor="rgba(31, 95, 174, 0.35)",
                 borderwidth=1,
-                font=dict(size=12, color="#2980b9")
+                font=dict(size=12, color="#1f5fae")
             )
         return fig
     
@@ -1259,7 +1259,7 @@ Respond ONLY with valid JSON, no markdown."""
         
         # Aspect ratio histogram
         fig.add_trace(
-            go.Histogram(x=stats['aspect_ratios'], nbinsx=20, name='Aspect Ratios', marker_color='steelblue'),
+            go.Histogram(x=stats['aspect_ratios'], nbinsx=20, name='Aspect Ratios', marker_color='#1f5fae'),
             row=1, col=2
         )
         fig.update_xaxes(title_text="Aspect Ratio", row=1, col=2)
@@ -1268,7 +1268,7 @@ Respond ONLY with valid JSON, no markdown."""
         # File size histogram
         file_sizes_mb = [s / (1024*1024) for s in stats['file_sizes']]
         fig.add_trace(
-            go.Histogram(x=file_sizes_mb, nbinsx=20, name='File Sizes', marker_color='lightblue'),
+            go.Histogram(x=file_sizes_mb, nbinsx=20, name='File Sizes', marker_color='#86b6ef'),
             row=1, col=3 if (has_color_stats or has_quality_stats) else 1
         )
         col_idx = 3 if (has_color_stats or has_quality_stats) else 1
@@ -1304,7 +1304,7 @@ Respond ONLY with valid JSON, no markdown."""
             # Saturation distribution
             if len(stats['saturation']) > 0:
                 fig.add_trace(
-                    go.Histogram(x=stats['saturation'], nbinsx=20, name='Saturation', marker_color='orange'),
+                    go.Histogram(x=stats['saturation'], nbinsx=20, name='Saturation', marker_color='#eda100'),
                     row=2, col=3 if has_quality_stats else 3
                 )
                 sat_col = 3 if has_quality_stats else 3
@@ -1317,7 +1317,7 @@ Respond ONLY with valid JSON, no markdown."""
             # Sharpness distribution
             if len(stats['quality']['sharpness']) > 0:
                 fig.add_trace(
-                    go.Histogram(x=stats['quality']['sharpness'], nbinsx=20, name='Sharpness', marker_color='purple'),
+                    go.Histogram(x=stats['quality']['sharpness'], nbinsx=20, name='Sharpness', marker_color='#6250d6'),
                     row=row_idx, col=1
                 )
                 fig.update_xaxes(title_text="Sharpness (Laplacian Variance)", row=row_idx, col=1)
@@ -1325,7 +1325,7 @@ Respond ONLY with valid JSON, no markdown."""
             
             # Contrast distribution
             fig.add_trace(
-                go.Histogram(x=stats['quality']['contrast'], nbinsx=20, name='Contrast', marker_color='teal'),
+                go.Histogram(x=stats['quality']['contrast'], nbinsx=20, name='Contrast', marker_color='#1baf7a'),
                 row=row_idx, col=2
             )
             fig.update_xaxes(title_text="Contrast (Std Dev)", row=row_idx, col=2)
@@ -1610,7 +1610,7 @@ Respond ONLY with valid JSON, no markdown."""
             class_counts_sorted = class_counts.sort_index()
             fig.add_trace(
                 go.Bar(x=class_counts_sorted.index.astype(str), y=class_counts_sorted.values, 
-                      name='Count', marker_color='steelblue'),
+                      name='Count', marker_color='#1f5fae'),
                 row=1, col=1
             )
             
@@ -1618,7 +1618,7 @@ Respond ONLY with valid JSON, no markdown."""
             relative_sorted = relative_counts.sort_index()
             fig.add_trace(
                 go.Bar(x=relative_sorted.index.astype(str), y=relative_sorted.values,
-                      name='Percentage', marker_color='lightblue', text=relative_sorted.values,
+                      name='Percentage', marker_color='#86b6ef', text=relative_sorted.values,
                       texttemplate='%{text:.1f}%', textposition='outside'),
                 row=1, col=2
             )
@@ -1671,7 +1671,7 @@ Respond ONLY with valid JSON, no markdown."""
             # Distance distribution
             fig.add_trace(
                 go.Histogram(x=inter_class_distances + intra_class_distances,
-                           name='Distances', nbinsx=20, marker_color='purple'),
+                           name='Distances', nbinsx=20, marker_color='#6250d6'),
                 row=2, col=3
             )
             
@@ -1856,7 +1856,7 @@ Respond ONLY with valid JSON, no markdown."""
             
             # Score distribution
             fig.add_trace(
-                go.Histogram(x=anomaly_scores, nbinsx=30, name='Scores', marker_color='lightblue'),
+                go.Histogram(x=anomaly_scores, nbinsx=30, name='Scores', marker_color='#86b6ef'),
                 row=1, col=1
             )
             
@@ -2023,7 +2023,7 @@ Respond ONLY with valid JSON, no markdown."""
                 go.Bar(
                     x=[p['pair'] for p in top_pairs],
                     y=[p['similarity'] for p in top_pairs],
-                    marker_color='steelblue',
+                    marker_color='#1f5fae',
                     text=[f"{p['similarity']:.3f}" for p in top_pairs],
                     textposition='outside'
                 ),
@@ -2161,7 +2161,7 @@ Respond ONLY with valid JSON, no markdown."""
                     go.Bar(
                         x=[str(c[0]) for c in sorted_classes],
                         y=[c[1] for c in sorted_classes],
-                        marker_color='steelblue',
+                        marker_color='#1f5fae',
                         name='Avg Similarity'
                     ),
                     row=1, col=1
@@ -2177,7 +2177,7 @@ Respond ONLY with valid JSON, no markdown."""
                 go.Histogram(
                     x=all_similarities,
                     nbinsx=30,
-                    marker_color='lightblue',
+                    marker_color='#86b6ef',
                     name='Similarity'
                 ),
                 row=1, col=2
@@ -2223,7 +2223,7 @@ Respond ONLY with valid JSON, no markdown."""
                 go.Bar(
                     x=[p['labels'] for p in top_pairs],
                     y=[p['similarity'] for p in top_pairs],
-                    marker_color='purple',
+                    marker_color='#6250d6',
                     text=[f"{p['similarity']:.3f}" for p in top_pairs],
                     textposition='outside',
                     name='Similarity'
@@ -2361,8 +2361,8 @@ Respond ONLY with valid JSON, no markdown."""
             x=0.02, y=0.98,
             showarrow=False,
             align="left",
-            bgcolor="rgba(52, 152, 219, 0.15)",
-            bordercolor="rgba(52, 152, 219, 0.5)",
+            bgcolor="rgba(31, 95, 174, 0.12)",
+            bordercolor="rgba(31, 95, 174, 0.35)",
             borderwidth=2,
             font=dict(size=11)
         )
@@ -2451,7 +2451,7 @@ Respond ONLY with valid JSON, no markdown."""
             fig.update_yaxes(title_text="Count", row=1, col=2)
         else:
             fig.add_trace(
-                go.Bar(x=['Total'], y=[total_images], marker_color='steelblue'),
+                go.Bar(x=['Total'], y=[total_images], marker_color='#1f5fae'),
                 row=1, col=2
             )
         
@@ -2538,7 +2538,7 @@ Respond ONLY with valid JSON, no markdown."""
                 x=class_counts.index.astype(str),
                 y=class_counts.values,
                 name='Count',
-                marker_color='steelblue',
+                marker_color='#1f5fae',
                 text=class_counts.values,
                 textposition='outside'
             ),
@@ -2551,7 +2551,7 @@ Respond ONLY with valid JSON, no markdown."""
                 x=percentages.index.astype(str),
                 y=percentages.values,
                 name='Percentage',
-                marker_color='lightblue',
+                marker_color='#86b6ef',
                 text=[f'{p:.1f}%' for p in percentages.values],
                 textposition='outside'
             ),
@@ -2627,8 +2627,8 @@ Respond ONLY with valid JSON, no markdown."""
             x=0.02, y=0.98,
             showarrow=False,
             align="left",
-            bgcolor="rgba(52, 152, 219, 0.15)",
-            bordercolor="rgba(52, 152, 219, 0.5)",
+            bgcolor="rgba(31, 95, 174, 0.12)",
+            bordercolor="rgba(31, 95, 174, 0.35)",
             borderwidth=2,
             font=dict(size=11)
         )

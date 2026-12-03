@@ -1,0 +1,402 @@
+/* EXTRA-BRAIN XAI dashboard: dashboard.js (moved out of index.html) */
+        const currentUsername = window.XAI_CONFIG.username;
+        document.addEventListener('DOMContentLoaded', function() {
+            const usernameElement = document.getElementById('username');
+            const userAvatar = document.getElementById('userAvatar');
+            if (usernameElement) usernameElement.textContent = currentUsername;
+            if (userAvatar) userAvatar.textContent = currentUsername.charAt(0).toUpperCase();
+            // Phones: start with upload / data-type collapsed so the results are visible first
+            if (window.matchMedia('(max-width: 768px)').matches) {
+                document.querySelectorAll('.sidebar-section').forEach((sec, i) => {
+                    if (i < 2) sec.classList.add('collapsed');
+                });
+            }
+            offerLastDataset();
+        });
+        
+        let uploadedData = null;
+        
+        function setupFileUpload(inputId, uploadAreaId, statusId, endpoint) {
+            const input = document.getElementById(inputId);
+            const area = document.getElementById(uploadAreaId);
+            const status = document.getElementById(statusId);
+            input.addEventListener('change', (e) => { if (e.target.files[0]) uploadFile(e.target.files[0], endpoint, status); });
+            area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('dragover'); });
+            area.addEventListener('dragleave', () => area.classList.remove('dragover'));
+            area.addEventListener('drop', (e) => {
+                e.preventDefault();
+                area.classList.remove('dragover');
+                if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; uploadFile(e.dataTransfer.files[0], endpoint, status); }
+            });
+            area.addEventListener('click', () => input.click());
+        }
+        
+        function uploadImageFolder(files, zipFile, statusElement) {
+            const formData = new FormData();
+            if (zipFile) {
+                formData.append('zip_file', zipFile);
+            } else if (files && files.length) {
+                const paths = [];
+                for (let i = 0; i < files.length; i++) {
+                    formData.append('files', files[i], files[i].webkitRelativePath || files[i].name);
+                    paths.push(files[i].webkitRelativePath || files[i].name);
+                }
+                formData.append('paths', paths.join('\n'));
+            } else {
+                statusElement.innerHTML = '<div class="status error">No folder files selected</div>';
+                return;
+            }
+            statusElement.innerHTML = '<div class="status loading"><span class="spinner spinner-inline" aria-hidden="true"></span>Uploading image folder...</div>';
+            fetch('/api/upload-image-dataset', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) statusElement.innerHTML = `<div class="status error">${data.error}</div>`;
+                    else {
+                        statusElement.innerHTML = `<div class="status success">${data.message}</div>`;
+                        if (data.data_summary) {
+                            const ds = data.data_summary;
+                            if (ds.shape && Array.isArray(ds.shape) && ds.shape.length >= 2)
+                                document.getElementById('dataShape').textContent = `${ds.shape[0].toLocaleString()} × ${ds.shape[1]}`;
+                            if (ds.columns && Array.isArray(ds.columns)) document.getElementById('totalColumns').textContent = ds.columns.length;
+                            document.getElementById('summaryStats').style.display = 'block';
+                            updateUIForDataType(ds.data_type || 'image');
+                            loadDataStatistics();
+                        }
+                        uploadedData = data;
+                        refreshDatasets();
+                    }
+                })
+                .catch(err => statusElement.innerHTML = `<div class="status error">Upload failed: ${err.message}</div>`);
+        }
+
+        function uploadFile(file, endpoint, statusElement) {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('data_type', getSelectedDataType());
+            statusElement.innerHTML = '<div class="status loading"><span class="spinner spinner-inline" aria-hidden="true"></span>Uploading and processing...</div>';
+            fetch(endpoint, { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) statusElement.innerHTML = `<div class="status error">${data.error}</div>`;
+                    else {
+                        statusElement.innerHTML = `<div class="status success">${data.message}</div>`;
+                        if (data.data_summary) {
+                            const ds = data.data_summary;
+                            if (ds.shape && Array.isArray(ds.shape) && ds.shape.length >= 2)
+                                document.getElementById('dataShape').textContent = `${ds.shape[0].toLocaleString()} × ${ds.shape[1]}`;
+                            if (ds.columns && Array.isArray(ds.columns)) document.getElementById('totalColumns').textContent = ds.columns.length;
+                            if (ds.numeric_columns) { document.getElementById('numericColumns').textContent = ds.numeric_columns.length; document.getElementById('numericColumnsCard').style.display = 'block'; }
+                            if (ds.categorical_columns) { document.getElementById('categoricalColumns').textContent = ds.categorical_columns.length; document.getElementById('categoricalColumnsCard').style.display = 'block'; }
+                            if (ds.missing_values) {
+                                const total = Object.values(ds.missing_values).reduce((s,v) => s + (parseInt(v)||0), 0);
+                                document.getElementById('missingValues').textContent = total.toLocaleString();
+                                document.getElementById('missingValuesCard').style.display = 'block';
+                            }
+                            document.getElementById('summaryStats').style.display = 'block';
+                            updateUIForDataType(ds.data_type || 'tabular');
+                            loadDataStatistics();
+                        }
+                        uploadedData = data;
+                    }
+                })
+                .catch(err => statusElement.innerHTML = `<div class="status error">Upload failed: ${err.message}</div>`);
+        }
+        
+        function getSelectedDataType() {
+            return document.getElementById('dataTypeImage')?.checked ? 'image' : 'text';
+        }
+        
+        function loadDataStatistics() {
+            const container = document.getElementById('resultsContainer');
+            container.innerHTML = '<div class="loading-row" role="status"><span class="spinner" aria-hidden="true"></span>Building the analysis…</div>'
+                + Array.from({ length: 3 }, () => '<div class="skeleton-card"><div class="skeleton skeleton-image"></div><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-text"></div><div class="skeleton skeleton-text short"></div></div>').join('');
+            fetch('/api/data-statistics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: 'admin' }) })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) container.innerHTML = `<div style="text-align: center; padding: 20px; color: #dc2626;">Error: ${data.error}</div>`;
+                    else { if (data.data_type) updateUIForDataType(data.data_type); displayDataStatistics(data); }
+                })
+                .catch(err => container.innerHTML = `<div style="text-align: center; padding: 20px; color: #dc2626;">Error: ${err.message}</div>`);
+        }
+        
+        function displayDataStatistics(data) {
+            const container = document.getElementById('resultsContainer');
+            container.innerHTML = '';
+            updateSummaryStats(data);
+            const vizTitles = { overview: 'Data Overview', sentiment_distribution: 'Sentiment Distribution', per_asset_sentiment: 'Per Asset Sentiment', keyword_insights: 'Keyword Insights', word_sentiment_associations: 'Word Sentiment Associations', asset_distribution: 'Asset Distribution', data_quality: 'Data Quality - Text Length Distribution', image_classification: 'Image Classification Distribution', image_grid: 'Sample Images by Class', image_overview: 'Image Data Overview', image_statistics: 'Image Statistics', embedding_visualization: 'Image Embedding Visualization', class_separability: 'Class Separability Analysis', class_similarity_matrix: 'Inter-Class Similarity Matrix (ResNet18)', nearest_neighbors: 'Nearest Neighbors Analysis (ResNet18)', duplicate_detection: 'Duplicate Detection', anomaly_detection: 'Anomaly Detection', dataset_overview: 'Dataset Overview', train_test_distribution: 'Train / Valid / Test Split', objects_per_image: 'Objects per Image' };
+            if (data.images && data.images.length > 0) {
+                data.images.forEach((item, i) => {
+                    if (item.type === 'overview') return;
+                    const slug = String(item.title || item.type || '');
+                    const title = vizTitles[item.type] || (slug && !/^[a-z0-9_]+$/.test(slug) ? slug : '')
+                        || slug.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) || `Visualization ${i+1}`;
+                    const takeaway = (item.summary || '').trim();
+                    let imgSrc = item.plot_id ? `/api/plot-image/${item.plot_id}` : (item.image ? `data:image/png;base64,${item.image}` : '');
+                    const card = document.createElement('div');
+                    card.className = 'result-card';
+                    const safeTitle = xaiEsc(title);
+                    const body = `<h4>${safeTitle}</h4>`
+                        + (takeaway ? `<p class="plot-takeaway">${xaiEsc(takeaway)}</p>` : `<p class="plot-takeaway muted">Click the chart to view it full size.</p>`);
+                    if (imgSrc) {
+                        card.innerHTML = `<img src="${imgSrc}" alt="${safeTitle}" title="Click to enlarge" role="button" tabindex="0" style="cursor: zoom-in;">` + body;
+                        const img = card.querySelector('img');
+                        const open = () => openImageModal(imgSrc, safeTitle);
+                        img.onclick = open;
+                        img.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+                    }
+                    else card.innerHTML = body + `<p class="plot-takeaway" style="color:#b91c1c;">Chart image unavailable.</p>`;
+                    container.appendChild(card);
+                });
+            } else container.innerHTML = '<div class="empty-state" style="grid-column:1 / -1;"><div class="empty-state-title">No charts yet</div><p class="empty-state-description">This dataset produced no overview charts.</p></div>';
+        }
+        
+        function updateSummaryStats(data) {
+            document.getElementById('summaryStats').style.display = 'block';
+            document.getElementById('totalViz').textContent = data.images ? data.images.length : 0;
+            if (data.data_shape) {
+                const shp = Array.isArray(data.data_shape) ? data.data_shape : String(data.data_shape).split(/[,x×]/).map(s => s.trim());
+                document.getElementById('dataShape').textContent = shp.length >= 2
+                    ? Number(shp[0]).toLocaleString() + ' × ' + shp[1] : String(data.data_shape);
+            }
+            if (data.columns_count) document.getElementById('totalColumns').textContent = data.columns_count;
+            if (data.overview_stats) {
+                const s = data.overview_stats;
+                if (s.memory_usage_mb !== undefined) document.getElementById('memoryUsage').textContent = s.memory_usage_mb + ' MB';
+                if (s.avg_text_length !== undefined) { document.getElementById('avgTextLength').textContent = s.avg_text_length; document.getElementById('avgTextLengthCard').style.display = 'block'; }
+                if (s.sentiment_avg !== undefined) { document.getElementById('sentimentAvg').textContent = s.sentiment_avg.toFixed(3); document.getElementById('sentimentAvgCard').style.display = 'block'; }
+                if (s.unique_assets !== undefined) { document.getElementById('uniqueAssets').textContent = s.unique_assets; document.getElementById('uniqueAssetsCard').style.display = 'block'; }
+            }
+            if (uploadedData?.data_summary) {
+                const ds = uploadedData.data_summary;
+                if (ds.columns) document.getElementById('totalColumns').textContent = ds.columns.length;
+                if (ds.numeric_columns) { document.getElementById('numericColumns').textContent = ds.numeric_columns.length; document.getElementById('numericColumnsCard').style.display = 'block'; }
+                if (ds.categorical_columns) { document.getElementById('categoricalColumns').textContent = ds.categorical_columns.length; document.getElementById('categoricalColumnsCard').style.display = 'block'; }
+                if (ds.missing_values) { const t = Object.values(ds.missing_values).reduce((a,v)=>a+(parseInt(v)||0),0); document.getElementById('missingValues').textContent = t.toLocaleString(); document.getElementById('missingValuesCard').style.display = 'block'; }
+            }
+            if (data.data_type) updateUIForDataType(data.data_type);
+            // Hide KPI cards that have nothing to show for this kind of data
+            document.querySelectorAll('#summaryStats .stat-card').forEach(card => {
+                const v = card.querySelector('.stat-value');
+                if (v) card.style.display = ['-', '', '—'].includes(v.textContent.trim()) ? 'none' : '';
+            });
+        }
+        
+        function updateUIForDataType(dataType) {
+            const badge = document.getElementById('dataTypeBadge'), desc = document.getElementById('contentDescription');
+            const labels = {
+                image: ['Image dataset', 'Overview of your image dataset.'],
+                text: ['Text dataset', 'Overview of your text and sentiment data.'],
+                sentiment: ['Text dataset', 'Overview of your text and sentiment data.'],
+                timeseries: ['Time series', 'Overview of your time-series data.'],
+                tabular: ['Table', 'Overview of your tabular data.'],
+            };
+            const l = labels[dataType] || labels.tabular;
+            if (badge) badge.textContent = l[0];
+            const radio = document.getElementById(dataType === 'image' ? 'dataTypeImage' : 'dataTypeText');
+            if (radio && (dataType === 'image' || dataType === 'text' || dataType === 'sentiment')) radio.checked = true;
+            if (desc) desc.textContent = l[1];
+        }
+
+        function openImageModal(imageSrc, title) {
+            const opener = document.activeElement;
+            const modal = document.createElement('div');
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-label', title);
+            modal.style.cssText = 'position: fixed; inset: 0; background: rgba(15,23,42,0.8); display: flex; justify-content: center; align-items: center; z-index: 10000; padding: 16px;';
+            modal.innerHTML = '<div style="position:relative; background:white; padding:20px; border-radius:10px; max-width:min(1100px, 100%); max-height:92vh; overflow:auto;">'
+                + '<button type="button" aria-label="Close" style="position:absolute; top:10px; right:12px; border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; font-size:1.1rem; cursor:pointer;">×</button>'
+                + '<h3 style="margin:0 40px 14px 0;">' + title + '</h3>'
+                + '<img src="' + imageSrc + '" style="max-width:100%; height:auto; display:block;" alt="' + title + '"></div>';
+            const close = () => {
+                document.removeEventListener('keydown', onKey);
+                modal.remove();
+                if (opener && opener.focus) opener.focus();
+            };
+            const onKey = e => { if (e.key === 'Escape') close(); };
+            modal.addEventListener('click', e => { if (e.target === modal) close(); });
+            modal.querySelector('button').onclick = close;
+            document.addEventListener('keydown', onKey);
+            document.body.appendChild(modal);
+            modal.querySelector('button').focus();
+        }
+        
+        function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const msg = input.value.trim();
+            if (msg) {
+                addMessage(msg, 'user');
+                input.value = '';
+                document.getElementById('typingIndicator').classList.add('show');
+                scrollToBottom();
+                fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: msg }) })
+                    .then(r => r.json())
+                    .then(d => { document.getElementById('typingIndicator').classList.remove('show');
+                        if (d.error) addMessage(friendlyError(d.error) + ' The first question after a restart can be slower; please try again.', 'bot', true);
+                        else addMessage(d.answer, 'bot'); })
+                    .catch(e => { document.getElementById('typingIndicator').classList.remove('show'); addMessage(friendlyError(e.message), 'bot', true); });
+            }
+        }
+        
+        function askQuestion(q) { document.getElementById('chatInput').value = q; sendChatMessage(); }
+        function handleChatKeyPress(e) { if (e.key === 'Enter') sendChatMessage(); }
+        
+        /** Safe, minimal Markdown for chat answers: escape first, then headings, bold, bullets. */
+        function renderChatMarkdown(text) {
+            const lines = xaiEsc(text || '').split('\n');
+            let html = '', inList = false;
+            const inline = s => s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+            lines.forEach(raw => {
+                const line = raw.trim();
+                const bullet = line.match(/^[-*•]\s+(.*)$/) || line.match(/^\d+[.)]\s+(.*)$/);
+                if (bullet) {
+                    if (!inList) { html += '<ul style="margin:4px 0 4px 18px; padding:0;">'; inList = true; }
+                    html += '<li>' + inline(bullet[1]) + '</li>';
+                    return;
+                }
+                if (inList) { html += '</ul>'; inList = false; }
+                if (!line) { html += '<div style="height:6px;"></div>'; return; }
+                const h = line.match(/^#{1,6}\s+(.*)$/);
+                html += h ? '<div style="font-weight:600; margin-top:4px;">' + inline(h[1]) + '</div>' : '<div>' + inline(line) + '</div>';
+            });
+            if (inList) html += '</ul>';
+            return html;
+        }
+
+        function addMessage(text, sender, isError) {
+            const container = document.getElementById('chatMessages');
+            const htmlText = sender === 'bot' && !isError ? renderChatMarkdown(text) : xaiEsc(text).replace(/\n/g, '<br>');
+            const av = sender === 'user' ? currentUsername.charAt(0).toUpperCase() : 'AI';
+            const tm = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const w = document.createElement('div');
+            w.className = `message-wrapper ${sender}`;
+            w.innerHTML = `<div class="message-avatar">${av}</div><div class="message ${sender}"><div>${htmlText}</div><div class="message-time">${tm}</div></div>`;
+            container.appendChild(w);
+            scrollToBottom();
+            if (sender === 'bot' && !document.getElementById('chatPanel').classList.contains('open'))
+                document.getElementById('chatUnread').style.display = 'block';
+        }
+        
+        function toggleChat() {
+            const panel = document.getElementById('chatPanel');
+            const unread = document.getElementById('chatUnread');
+            panel.classList.toggle('open');
+            if (panel.classList.contains('open')) { unread.style.display = 'none'; document.getElementById('chatInput').focus(); }
+        }
+        
+        function stripMarkdown(text) {
+            if (!text) return text;
+            text = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/__(.*?)__/g, '$1');
+            text = text.replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, '$1');
+            text = text.replace(/^#{1,6}\s+/gm, '');
+            text = text.replace(/```[\s\S]*?```/g, m => m.replace(/```\w*\n?/g, '').trim());
+            text = text.replace(/`([^`]+)`/g, '$1');
+            text = text.replace(/^[\*\-]\s+/gm, '- ');
+            text = text.replace(/^---+$/gm, '');
+            return text.replace(/\n{3,}/g, '\n\n').trim();
+        }
+        
+        function scrollToBottom() { document.getElementById('chatMessages').scrollTop = document.getElementById('chatMessages').scrollHeight; }
+        
+        function refreshDatasets() {
+            const list = document.getElementById('datasetList');
+            list.innerHTML = '<div class="list-empty">Loading…</div>';
+            fetch('/api/datasets').then(r => r.json()).then(data => {
+                const ds = data.datasets || [];
+                if (ds.length === 0) { list.innerHTML = '<div class="list-empty">No datasets yet. Upload one above.</div>'; return; }
+                list.innerHTML = '';
+                ds.forEach(d => {
+                    const el = document.createElement('div');
+                    el.className = 'dataset-item';
+                    const dsType = d.dataset_type || 'file';
+                    el.onclick = (e) => { selectDataset(d.filename, d.source, dsType); document.querySelectorAll('.dataset-item').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); };
+                    const kind = dsType === 'folder' ? 'Images' : (String(d.filename).split('.').pop() || 'file').toUpperCase();
+                    el.setAttribute('role', 'button');
+                    el.tabIndex = 0;
+                    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
+                    el.innerHTML = '<div class="ds-main"><div class="ds-name" title="' + xaiEsc(d.filename) + '">' + xaiEsc(d.filename) + '</div>'
+                        + '<div class="ds-meta">' + xaiEsc(kind) + ' · ' + formatBytes(d.size) + '</div></div>';
+                    list.appendChild(el);
+                });
+            }).catch(() => { list.innerHTML = '<div class="list-empty error">Could not load datasets. Try Refresh.</div>'; });
+        }
+
+        function formatBytes(n) {
+            if (!n && n !== 0) return '—';
+            const u = ['B', 'KB', 'MB', 'GB'];
+            let i = 0;
+            while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+            return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + ' ' + u[i];
+        }
+        
+        function selectDataset(filename, source, datasetType) {
+            const status = document.getElementById('datasetSelectStatus');
+            const inferredType = datasetType || 'file';
+            const dataType = inferredType === 'folder' ? 'image' : getSelectedDataType();
+            status.innerHTML = '<div class="status loading">Loading ' + filename + '...</div>';
+            fetch('/api/select-dataset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename, source, data_type: dataType, dataset_type: inferredType }) })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) status.innerHTML = '<div class="status error">' + data.error + '</div>';
+                    else {
+                        status.innerHTML = '<div class="status success">' + data.message + '</div>';
+                        if (data.data_summary) {
+                            const ds = data.data_summary;
+                            if (ds.shape && Array.isArray(ds.shape) && ds.shape.length >= 2) document.getElementById('dataShape').textContent = ds.shape[0].toLocaleString() + ' × ' + ds.shape[1];
+                            if (ds.columns) document.getElementById('totalColumns').textContent = ds.columns.length;
+                            document.getElementById('summaryStats').style.display = 'block';
+                            updateUIForDataType(ds.data_type || (inferredType === 'folder' ? 'image' : 'tabular'));
+                        }
+                        uploadedData = data;
+                        rememberDataset({ filename, source, datasetType: inferredType });
+                        loadDataStatistics();
+                    }
+                })
+                .catch(err => status.innerHTML = '<div class="status error">Failed: ' + xaiEsc(friendlyError(err.message)) + '</div>');
+        }
+
+        // ── Remember the last dataset per user (browser only), offer to continue ──
+        function lastDatasetKey() { return 'xai.lastDataset.' + currentUsername; }
+
+        function rememberDataset(info) {
+            try { localStorage.setItem(lastDatasetKey(), JSON.stringify(Object.assign({ at: Date.now() }, info))); } catch (e) {}
+        }
+
+        function offerLastDataset() {
+            let info = null;
+            try { info = JSON.parse(localStorage.getItem(lastDatasetKey()) || 'null'); } catch (e) {}
+            if (!info || !info.filename || uploadedData) return;
+            const host = document.getElementById('resultsContainer');
+            if (!host) return;
+            const when = info.at ? new Date(info.at).toLocaleString() : '';
+            const bar = document.createElement('div');
+            bar.id = 'resumeDatasetBar';
+            bar.className = 'xai-notice info';
+            bar.style.cssText += 'display:flex; align-items:center; gap:12px; flex-wrap:wrap; grid-column:1 / -1;';
+            bar.innerHTML = '<span>Continue where you left off with <strong>' + xaiEsc(info.filename) + '</strong>'
+                + (when ? ' <span class="muted">(' + xaiEsc(when) + ')</span>' : '') + '?</span>'
+                + '<span class="btn-row"><button type="button" class="btn btn-primary btn-sm">Load it</button>'
+                + '<button type="button" class="btn btn-ghost btn-sm">Dismiss</button></span>';
+            const [load, dismiss] = bar.querySelectorAll('button');
+            load.onclick = () => { bar.remove(); selectDataset(info.filename, info.source, info.datasetType); };
+            dismiss.onclick = () => bar.remove();
+            host.prepend(bar);
+        }
+        
+        function toggleSection(el) { el.closest('.sidebar-section').classList.toggle('collapsed'); }
+        
+        setupFileUpload('dataFile', 'dataUploadArea', 'dataStatus', '/api/upload-data');
+        document.getElementById('imageFolderFiles').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length) {
+                uploadImageFolder(e.target.files, null, document.getElementById('dataStatus'));
+                e.target.value = '';
+            }
+        });
+        document.getElementById('imageFolderZip').addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                uploadImageFolder(null, e.target.files[0], document.getElementById('dataStatus'));
+                e.target.value = '';
+            }
+        });
+        addMessage('Hello! I am your AI assistant. Ask me questions about your data analysis and visualizations.', 'bot');
+        setTimeout(refreshDatasets, 500);

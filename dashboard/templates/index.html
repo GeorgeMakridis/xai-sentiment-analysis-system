@@ -3,1275 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EXTRA-BRAIN - XAI Dashboard</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Calibri', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-size: 10pt;
-            background: #f8fafc;
-            color: #1e293b;
-            height: 100vh;
-            overflow: hidden;
-        }
-        
-        .app-container {
-            display: flex;
-            height: 100vh;
-        }
-        
-        /* Header */
-        .header {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 64px;
-            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-            border-bottom: 1px solid #e2e8f0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0 32px;
-            z-index: 1000;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-        }
-        
-        .header-brand {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
-        
-        .header h1 {
-            font-size: 1.375rem;
-            font-weight: 700;
-            color: #1e293b;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin: 0;
-            letter-spacing: -0.02em;
-        }
-        
-        .header-logo {
-            width: 40px;
-            height: 40px;
-            background: linear-gradient(135deg, #2E74B5 0%, #2F5496 100%);
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: 700;
-            font-size: 0.875rem;
-            box-shadow: 0 4px 12px rgba(46, 116, 181, 0.3);
-        }
-        
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
-        
-        .user-profile {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 6px 12px;
-            background: #f1f5f9;
-            border-radius: 20px;
-            font-size: 0.875rem;
-            color: #44546A;
-        }
-        
-        .user-avatar {
-            width: 28px;
-            height: 28px;
-            background: linear-gradient(135deg, #2E74B5 0%, #2F5496 100%);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: 600;
-            font-size: 0.75rem;
-        }
-        
-        .notification-badge {
-            position: relative;
-            width: 36px;
-            height: 36px;
-            background: #f1f5f9;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-        
-        .notification-badge:hover {
-            background: #e2e8f0;
-        }
-        
-        .notification-badge::after {
-            content: '';
-            position: absolute;
-            top: 6px;
-            right: 6px;
-            width: 8px;
-            height: 8px;
-            background: #ef4444;
-            border-radius: 50%;
-            border: 2px solid #ffffff;
-            display: none;
-        }
-        
-        .notification-badge.has-notifications::after {
-            display: block;
-        }
-        
-        .logout-btn {
-            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 0.875rem;
-            font-weight: 600;
-            transition: all 0.2s ease;
-            text-decoration: none;
-            box-shadow: 0 2px 4px rgba(239, 68, 68, 0.2);
-        }
-        
-        .logout-btn:hover {
-            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
-            transform: translateY(-1px);
-            box-shadow: 0 4px 8px rgba(239, 68, 68, 0.3);
-        }
-        
-        /* Left Sidebar */
-        .left-sidebar {
-            width: 320px;
-            background: #ffffff;
-            border-right: 1px solid #e2e8f0;
-            height: 100vh;
-            overflow-y: auto;
-            padding: 80px 20px 20px 20px;
-        }
-        
-        .sidebar-section {
-            margin-bottom: 32px;
-        }
-        
-        .sidebar-section h3 {
-            font-size: 0.875rem;
-            font-weight: 600;
-            color: #44546A;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 16px;
-            padding-bottom: 8px;
-            border-bottom: 1px solid #f1f5f9;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            user-select: none;
-        }
-        
-        .sidebar-section h3:hover {
-            color: #2E74B5;
-        }
-        
-        .sidebar-section.collapsed .sidebar-content {
-            display: none;
-        }
-        
-        .section-icon {
-            width: 18px;
-            height: 18px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .section-toggle {
-            margin-left: auto;
-            transition: transform 0.2s ease;
-        }
-        
-        .sidebar-section.collapsed .section-toggle {
-            transform: rotate(-90deg);
-        }
-        
-        .progress-indicator {
-            display: none;
-            width: 100%;
-            height: 4px;
-            background: #e2e8f0;
-            border-radius: 2px;
-            margin-top: 12px;
-            overflow: hidden;
-        }
-        
-        .progress-indicator.active {
-            display: block;
-        }
-        
-        .progress-bar {
-            height: 100%;
-            background: linear-gradient(90deg, #2E74B5, #2F5496);
-            border-radius: 2px;
-            transition: width 0.3s ease;
-            width: 0%;
-        }
-        
-        .tooltip {
-            position: relative;
-            cursor: help;
-        }
-        
-        .tooltip::after {
-            content: attr(data-tooltip);
-            position: absolute;
-            bottom: 100%;
-            left: 50%;
-            transform: translateX(-50%);
-            padding: 6px 12px;
-            background: #1e293b;
-            color: white;
-            border-radius: 6px;
-            font-size: 0.75rem;
-            white-space: nowrap;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.2s ease;
-            margin-bottom: 8px;
-            z-index: 1000;
-        }
-        
-        .tooltip:hover::after {
-            opacity: 1;
-        }
-        
-        .upload-card {
-            background: #f8fafc;
-            border: 2px dashed #cbd5e1;
-            border-radius: 12px;
-            padding: 24px;
-            text-align: center;
-            transition: all 0.2s ease;
-            cursor: pointer;
-            margin-bottom: 16px;
-        }
-        
-        .upload-card:hover {
-            border-color: #2E74B5;
-            background: #eff6ff;
-        }
-        
-        .upload-card.dragover {
-            border-color: #2E74B5;
-            background: #eff6ff;
-        }
-        
-        .upload-icon {
-            font-size: 2rem;
-            color: #44546A;
-            margin-bottom: 12px;
-        }
-        
-        .upload-title {
-            font-size: 0.875rem;
-            font-weight: 600;
-            color: #374151;
-            margin-bottom: 8px;
-        }
-        
-        .upload-description {
-            font-size: 0.75rem;
-            color: #44546A;
-            line-height: 1.4;
-        }
-        
-        .file-input {
-            display: none;
-        }
-        
-        .action-btn {
-            width: 100%;
-            background: #2E74B5;
-            color: white;
-            border: none;
-            padding: 12px 16px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 500;
-            font-size: 0.875rem;
-            transition: all 0.2s ease;
-            margin-top: 8px;
-        }
-        
-        .action-btn:hover {
-            background: #2E74B5;
-            transform: translateY(-1px);
-        }
-        
-        .action-btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
-        }
-        
-        .action-btn.success {
-            background: #10b981;
-        }
-        
-        .action-btn.success:hover {
-            background: #059669;
-        }
-        
-        .action-btn.warning {
-            background: #f59e0b;
-        }
-        
-        .action-btn.warning:hover {
-            background: #d97706;
-        }
-        
-        .form-select {
-            width: 100%;
-            padding: 8px 12px;
-            border: 1px solid #d1d5db;
-            border-radius: 6px;
-            font-size: 0.875rem;
-            background: white;
-            margin-bottom: 12px;
-        }
-        
-        .status {
-            margin-top: 12px;
-            padding: 12px 16px;
-            border-radius: 8px;
-            font-size: 0.875rem;
-            font-weight: 500;
-        }
-        
-        .status.success {
-            background: #dcfce7;
-            color: #166534;
-            border: 1px solid #bbf7d0;
-        }
-        
-        .status.error {
-            background: #fef2f2;
-            color: #dc2626;
-            border: 1px solid #fecaca;
-        }
-        
-        .status.loading {
-            background: #dbeafe;
-            color: #2E74B5;
-            border: 1px solid #bfdbfe;
-        }
-        
-        .loading-text {
-            display: inline-block;
-            margin-right: 8px;
-            font-weight: 500;
-        }
-        
-        .data-summary-card {
-            background: linear-gradient(135deg, #2F5496 0%, #2F5496 100%);
-            border-radius: 12px;
-            padding: 16px;
-            color: white;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        }
-        
-        .summary-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-            padding: 8px 0;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-        }
-        
-        .summary-item:last-child {
-            border-bottom: none;
-            margin-bottom: 0;
-        }
-        
-        .summary-label {
-            font-weight: 500;
-            opacity: 0.9;
-            font-size: 0.875rem;
-        }
-        
-        .summary-value {
-            font-weight: 600;
-            font-size: 0.875rem;
-            text-align: right;
-            word-break: break-word;
-        }
-        
-        /* Main Content */
-        .main-content {
-            flex: 1;
-            padding: 80px 24px 24px 24px;
-            overflow-y: auto;
-            background: #f8fafc;
-        }
-        
-        .content-header {
-            margin-bottom: 32px;
-        }
-        
-        .content-header h2 {
-            font-size: 1.875rem;
-            font-weight: 700;
-            color: #1e293b;
-            margin-bottom: 8px;
-        }
-        
-        .content-header p {
-            color: #44546A;
-            font-size: 1rem;
-        }
-        
-        /* Summary Statistics */
-        .summary-stats {
-            background: linear-gradient(135deg, #2F5496 0%, #2F5496 100%);
-            border-radius: 16px;
-            padding: 24px;
-            margin-bottom: 32px;
-            color: white;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        }
-        
-        .summary-stats h3 {
-            font-size: 1.25rem;
-            font-weight: 600;
-            color: white;
-            margin-bottom: 20px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 16px;
-        }
-        
-        .stat-card {
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 12px;
-            padding: 16px;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-        }
-        
-        .stat-card h4 {
-            font-size: 0.875rem;
-            font-weight: 500;
-            opacity: 0.9;
-            margin-bottom: 8px;
-        }
-        
-        .stat-card .stat-value {
-            font-size: 1.5rem;
-            font-weight: 700;
-            margin-bottom: 4px;
-        }
-        
-        .stat-card .stat-change {
-            font-size: 0.75rem;
-            opacity: 0.8;
-        }
-        
-        /* Data Type Specific Styling */
-        .summary-stats.data-type-image {
-            background: linear-gradient(135deg, #2F5496 0%, #2F5496 100%) !important;
-        }
-        
-        .summary-stats.data-type-text {
-            background: linear-gradient(135deg, #2F5496 0%, #2F5496 100%) !important;
-        }
-        
-        .summary-stats.data-type-sentiment {
-            background: linear-gradient(135deg, #2F5496 0%, #2F5496 100%) !important;
-        }
-        
-        .summary-stats.data-type-timeseries {
-            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%) !important;
-        }
-        
-        .summary-stats.data-type-tabular {
-            background: linear-gradient(135deg, #2F5496 0%, #2F5496 100%) !important;
-        }
-        
-        /* Results Container */
-        .results-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 24px;
-            margin-bottom: 32px;
-        }
-        
-        .result-card {
-            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-            border-radius: 16px;
-            overflow: hidden;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.1);
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            border: 1px solid rgba(226, 232, 240, 0.5);
-            position: relative;
-        }
-        
-        .result-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 4px;
-            background: linear-gradient(90deg, #2E74B5, #2F5496, #06b6d4);
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        }
-        
-        .result-card:hover {
-            transform: translateY(-4px) scale(1.02);
-            box-shadow: 0 20px 25px rgba(0, 0, 0, 0.1), 0 10px 10px rgba(0, 0, 0, 0.04);
-            border-color: rgba(46, 116, 181, 0.3);
-        }
-        
-        .result-card:hover::before {
-            opacity: 1;
-        }
-        
-        .result-card img {
-            width: 100%;
-            height: 220px;
-            object-fit: cover;
-            border-bottom: 1px solid rgba(241, 245, 249, 0.8);
-            transition: all 0.3s ease;
-            filter: brightness(1) contrast(1.05);
-        }
-        
-        .result-card:hover img {
-            filter: brightness(1.05) contrast(1.1);
-            transform: scale(1.02);
-        }
-        
-        .result-card h4 {
-            padding: 20px 24px 12px 24px;
-            font-size: 1.1rem;
-            font-weight: 700;
-            color: #1e293b;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
-            margin: 0;
-        }
-        
-        .card-icon {
-            font-size: 1.5rem;
-            background: linear-gradient(135deg, #2E74B5, #2F5496);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            filter: drop-shadow(0 2px 4px rgba(46, 116, 181, 0.2));
-        }
-        
-        .card-description {
-            padding: 0 24px 16px 24px;
-            font-size: 0.9rem;
-            color: #44546A;
-            line-height: 1.6;
-            font-weight: 500;
-        }
-        
-        .card-meta {
-            padding: 16px 24px 20px 24px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 0.8rem;
-            color: #44546A;
-            border-top: 1px solid rgba(241, 245, 249, 0.8);
-            background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
-            font-weight: 600;
-        }
-        
-        .plot-actions {
-            display: flex;
-            gap: 8px;
-            margin-top: 12px;
-        }
-        
-        .plot-action-btn {
-            padding: 6px 12px;
-            background: #f1f5f9;
-            border: 1px solid #e2e8f0;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 0.75rem;
-            color: #44546A;
-            transition: all 0.2s ease;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-        
-        .plot-action-btn:hover {
-            background: #2E74B5;
-            color: white;
-            border-color: #2E74B5;
-        }
-        
-        /* Loading Skeleton */
-        .skeleton {
-            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-            background-size: 200% 100%;
-            animation: loading 1.5s ease-in-out infinite;
-            border-radius: 8px;
-        }
-        
-        @keyframes loading {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
-        }
-        
-        .skeleton-card {
-            background: white;
-            border-radius: 12px;
-            padding: 24px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-            border: 1px solid #e2e8f0;
-        }
-        
-        .skeleton-image {
-            width: 100%;
-            height: 220px;
-            margin-bottom: 16px;
-        }
-        
-        .skeleton-title {
-            height: 24px;
-            width: 60%;
-            margin-bottom: 12px;
-        }
-        
-        .skeleton-text {
-            height: 16px;
-            width: 100%;
-            margin-bottom: 8px;
-        }
-        
-        .skeleton-text.short {
-            width: 80%;
-        }
-        
-        /* Empty State */
-        .empty-state {
-            text-align: center;
-            padding: 60px 20px;
-            color: #44546A;
-        }
-        
-        .empty-state-icon {
-            font-size: 4rem;
-            margin-bottom: 16px;
-            opacity: 0.5;
-        }
-        
-        .empty-state-title {
-            font-size: 1.25rem;
-            font-weight: 600;
-            color: #44546A;
-            margin-bottom: 8px;
-        }
-        
-        .empty-state-description {
-            font-size: 0.875rem;
-            color: #44546A;
-        }
-        
-        /* Results Grid */
-        .results-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-            gap: 24px;
-            margin-bottom: 32px;
-        }
-        
-        @media (max-width: 768px) {
-            .results-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-        
-        /* Right Sidebar - Chat → Floating Chat Widget */
-        .chat-fab {
-            position: fixed;
-            bottom: 24px;
-            right: 24px;
-            width: 56px;
-            height: 56px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #2E74B5 0%, #2F5496 100%);
-            color: white;
-            border: none;
-            cursor: pointer;
-            box-shadow: 0 4px 16px rgba(46, 116, 181, 0.4);
-            z-index: 9000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.3s ease;
-            font-size: 1.5rem;
-        }
-        
-        .chat-fab:hover {
-            transform: scale(1.1);
-            box-shadow: 0 6px 24px rgba(46, 116, 181, 0.5);
-        }
-        
-        .chat-fab .unread-dot {
-            position: absolute;
-            top: 4px;
-            right: 4px;
-            width: 12px;
-            height: 12px;
-            background: #ef4444;
-            border-radius: 50%;
-            border: 2px solid white;
-            display: none;
-        }
-        
-        .chat-panel {
-            position: fixed;
-            bottom: 92px;
-            right: 24px;
-            width: 380px;
-            max-height: 540px;
-            background: #ffffff;
-            border-radius: 16px;
-            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.18);
-            display: none;
-            flex-direction: column;
-            z-index: 9001;
-            overflow: hidden;
-            border: 1px solid #e2e8f0;
-        }
-        
-        .chat-panel.open {
-            display: flex;
-        }
-        
-        .chat-header {
-            padding: 16px 20px;
-            border-bottom: 1px solid #e2e8f0;
-            background: linear-gradient(135deg, #2E74B5, #2F5496);
-            color: white;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        
-        .chat-header h3 {
-            font-size: 0.95rem;
-            font-weight: 600;
-            color: white;
-            margin: 0;
-        }
-        
-        .chat-header p {
-            font-size: 0.8rem;
-            color: rgba(255,255,255,0.8);
-            margin: 2px 0 0 0;
-        }
-        
-        .chat-close-btn {
-            background: rgba(255,255,255,0.2);
-            border: none;
-            color: white;
-            width: 28px;
-            height: 28px;
-            border-radius: 50%;
-            cursor: pointer;
-            font-size: 1rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .chat-close-btn:hover {
-            background: rgba(255,255,255,0.35);
-        }
-        
-        .chat-messages {
-            flex: 1;
-            padding: 16px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-height: 320px;
-            min-height: 200px;
-        }
-        
-        .message-wrapper {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 16px;
-            align-items: flex-end;
-        }
-        
-        .message-wrapper.user {
-            flex-direction: row-reverse;
-        }
-        
-        .message-avatar {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 600;
-            font-size: 0.75rem;
-            flex-shrink: 0;
-        }
-        
-        .message-wrapper.user .message-avatar {
-            background: linear-gradient(135deg, #2E74B5 0%, #2F5496 100%);
-            color: white;
-        }
-        
-        .message-wrapper.bot .message-avatar {
-            background: linear-gradient(135deg, #44546A 0%, #44546A 100%);
-            color: white;
-        }
-        
-        .message {
-            max-width: 75%;
-            padding: 12px 16px;
-            border-radius: 16px;
-            font-size: 0.875rem;
-            line-height: 1.5;
-            position: relative;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-        }
-        
-        .message.user {
-            background: linear-gradient(135deg, #2E74B5 0%, #2E74B5 100%);
-            color: white;
-            border-bottom-right-radius: 4px;
-        }
-        
-        .message.bot {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            color: #1e293b;
-            border-bottom-left-radius: 4px;
-        }
-        
-        .message-time {
-            font-size: 0.7rem;
-            opacity: 0.7;
-            margin-top: 6px;
-        }
-        
-        .message.user .message-time {
-            text-align: right;
-            color: rgba(255, 255, 255, 0.8);
-        }
-        
-        .message.bot .message-time {
-            color: #44546A;
-        }
-        
-        .typing-indicator {
-            display: none;
-            padding: 12px 16px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            margin-bottom: 16px;
-            margin-right: auto;
-            border-bottom-left-radius: 4px;
-            max-width: 85%;
-        }
-        
-        .typing-indicator.show,
-        .typing-indicator.active {
-            display: block;
-        }
-        
-        .typing-text {
-            font-size: 0.875rem;
-            color: #44546A;
-            font-style: italic;
-        }
-        
-        .chat-input-container {
-            padding: 12px 16px;
-            border-top: 1px solid #e2e8f0;
-            background: #ffffff;
-        }
-        
-        .chat-input {
-            display: flex;
-            gap: 6px;
-            margin-bottom: 8px;
-        }
-        
-        .chat-input input {
-            flex: 1;
-            padding: 10px 14px;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            font-family: 'Calibri', 'Segoe UI', sans-serif;
-            outline: none;
-            transition: border-color 0.2s ease;
-        }
-        
-        .chat-input input:focus {
-            border-color: #2E74B5;
-            box-shadow: 0 0 0 3px rgba(46, 116, 181, 0.1);
-        }
-        
-        .chat-input button {
-            background: linear-gradient(135deg, #2E74B5 0%, #2F5496 100%);
-            color: white;
-            border: none;
-            padding: 10px 14px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 500;
-            font-size: 0.85rem;
-            transition: all 0.2s ease;
-            box-shadow: 0 2px 4px rgba(46, 116, 181, 0.2);
-        }
-        
-        .chat-input button:hover {
-            background: linear-gradient(135deg, #2F5496 0%, #1f3a6e 100%);
-            transform: translateY(-1px);
-        }
-        
-        .suggested-questions {
-            padding: 0;
-        }
-        
-        .suggested-questions h4 {
-            font-size: 0.7rem;
-            font-weight: 600;
-            color: #44546A;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 6px;
-        }
-        
-        .question-btn {
-            display: block;
-            width: 100%;
-            background: none;
-            border: none;
-            color: #2E74B5;
-            cursor: pointer;
-            text-align: left;
-            padding: 6px 8px;
-            font-size: 0.75rem;
-            font-family: 'Calibri', 'Segoe UI', sans-serif;
-            border-radius: 6px;
-            transition: all 0.2s ease;
-            border-left: 3px solid transparent;
-        }
-        
-        .question-btn:hover {
-            background: rgba(46, 116, 181, 0.1);
-            border-left-color: #2E74B5;
-            transform: translateX(2px);
-        }
-        
-        /* Dataset browser */
-        .dataset-list {
-            max-height: 200px;
-            overflow-y: auto;
-        }
-        
-        .dataset-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 12px;
-            margin-bottom: 6px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            font-size: 0.85rem;
-        }
-        
-        .dataset-item:hover {
-            border-color: #2E74B5;
-            background: #eef5fb;
-        }
-        
-        .dataset-item.selected {
-            border-color: #2E74B5;
-            background: #dceaf5;
-        }
-        
-        .dataset-item .ds-name {
-            font-weight: 500;
-            color: #1e293b;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            max-width: 180px;
-        }
-        
-        .dataset-item .ds-meta {
-            font-size: 0.75rem;
-            color: #44546A;
-        }
-        
-        /* Table Styling */
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-family: 'Calibri', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-size: 10pt;
-        }
-        
-        table thead th,
-        table th,
-        .table-header {
-            background-color: #4472C4 !important;
-            color: #FFFFFF !important;
-            font-weight: 700 !important;
-            padding: 10px 14px;
-            text-align: left;
-            border: 1px solid #3a64ad;
-            font-family: 'Calibri', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            font-size: 10pt;
-        }
-        
-        table tbody td,
-        table td {
-            padding: 8px 14px;
-            border: 1px solid #d1d5db;
-            font-size: 10pt;
-            color: #1e293b;
-        }
-        
-        table tbody tr:nth-child(even) {
-            background-color: #f0f4fa;
-        }
-        
-        table tbody tr:hover {
-            background-color: #e8eef6;
-        }
-        
-        /* Notes Styling */
-        .note,
-        .notes,
-        .card-meta span,
-        .stat-change,
-        .upload-description,
-        .empty-state-description {
-            color: #44546A !important;
-        }
-        
-        /* Labels inside the dark-blue summary panel must stay light */
-        .summary-stats .stat-change,
-        .summary-stats .stat-card h4 {
-            color: rgba(255, 255, 255, 0.82) !important;
-            opacity: 1;
-        }
-
-        /* ── Per-sample XAI: segmented tab control ── */
-        .xai-tabs {
-            display: inline-flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            padding: 4px;
-            background: #eef2f7;
-            border: 1px solid #dbe3ee;
-            border-radius: 10px;
-            margin-bottom: 16px;
-        }
-        .xai-tab {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 1px;
-            border: none;
-            background: transparent;
-            color: #44546A;
-            padding: 8px 14px;
-            border-radius: 7px;
-            cursor: pointer;
-            font: inherit;
-            text-align: left;
-            transition: background 0.15s ease, color 0.15s ease;
-        }
-        .xai-tab:hover { background: #ffffff; }
-        .xai-tab:focus-visible { outline: 2px solid #2E75B6; outline-offset: 1px; }
-        .xai-tab .xai-tab-title { font-size: 0.85rem; font-weight: 600; }
-        .xai-tab .xai-tab-sub { font-size: 0.7rem; opacity: 0.75; }
-        .xai-tab.active { background: #2E75B6; color: #ffffff; box-shadow: 0 1px 3px rgba(46, 117, 182, 0.35); }
-        .xai-tab.active .xai-tab-sub { opacity: 0.9; }
-
-        /* Secondary (non-destructive) action, used next to the primary blue */
-        .btn-secondary-xai { background: #ffffff !important; color: #2E75B6 !important; border: 1px solid #2E75B6 !important; }
-        .btn-secondary-xai:hover { background: #eef4fb !important; }
-
-        /* ── Toast notifications (replace browser alert pop-ups) ── */
-        #toastHost {
-            position: fixed; right: 20px; bottom: 90px; z-index: 10000;
-            display: flex; flex-direction: column; gap: 8px; max-width: 380px;
-        }
-        .toast {
-            display: flex; gap: 10px; align-items: flex-start;
-            padding: 12px 14px; border-radius: 10px; font-size: 0.85rem; line-height: 1.4;
-            background: #ffffff; color: #1f2937; border: 1px solid #e5e7eb; border-left-width: 4px;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.15); animation: toastIn 0.18s ease-out;
-        }
-        .toast.error { border-left-color: #dc2626; }
-        .toast.warning { border-left-color: #d97706; }
-        .toast.success { border-left-color: #16a34a; }
-        .toast.info { border-left-color: #2E75B6; }
-        .toast button { margin-left: auto; background: none; border: none; cursor: pointer; color: #6b7280; font-size: 1rem; line-height: 1; }
-        @keyframes toastIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-
-        /* Inline notice inside a panel (errors, hints) */
-        .xai-notice { padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; margin: 8px 0; }
-        .xai-notice.error { background: #fdecea; color: #991b1b; }
-        .xai-notice.warning { background: #fff7e6; color: #92400e; }
-        .xai-notice.info { background: #eef4fb; color: #1e3a5f; }
-
-        /* Floating progress pill for long-running explanations */
-        #xaiSpinner.floating {
-            position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 9999;
-            align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px;
-            background: #ffffff; color: #1f2937; font-size: 0.85rem; font-weight: 500;
-            border: 1px solid #dbe3ee; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
-        }
-
-        /* Small field hint under XAI controls */
-        .field-hint { display: block; font-size: 0.72rem; color: #6b7280; font-weight: 400; margin-top: 2px; }
-
-        /* Clickable detection rows */
-        .det-row { cursor: pointer; }
-        .det-row:hover { background: #eef4fb; }
-        .det-row.selected { background: #dbeafe; font-weight: 600; }
-
-        /* Plot card takeaway */
-        .plot-takeaway { font-size: 0.82rem; color: #374151; line-height: 1.45; margin: 4px 0 0 0; }
-        .result-card .plot-takeaway { padding: 0 24px 18px 24px; margin: 0; }
-
-        /* Model vs label agreement badge */
-        .agree-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; margin-left: 8px; }
-        .agree-badge.ok { background: #dcfce7; color: #166534; }
-        .agree-badge.bad { background: #fee2e2; color: #991b1b; }
-
-        /* Responsive Design */
-        @media (max-width: 1200px) {
-            .left-sidebar {
-                width: 280px;
-            }
-        }
-        
-        @media (max-width: 768px) {
-            .app-container {
-                flex-direction: column;
-            }
-            
-            .left-sidebar {
-                width: 100%;
-                height: auto;
-                max-height: 50vh;
-            }
-            
-            .main-content {
-                flex: none;
-                height: auto;
-            }
-            
-            .chat-panel {
-                width: calc(100vw - 32px);
-                right: 16px;
-                bottom: 80px;
-                max-height: 70vh;
-            }
-
-            /* Header: one line, logout always reachable */
-            .header { padding: 0 12px !important; gap: 8px; }
-            .header-brand { min-width: 0; gap: 8px !important; }
-            .header-brand h1 { font-size: 1rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-            .header-actions { gap: 6px !important; flex-shrink: 0; }
-            .user-profile #username { display: none; }
-            .logout-btn { padding: 6px 10px !important; font-size: 0.8rem !important; }
-
-            /* Phones: the whole page scrolls; the sidebar keeps its natural height
-               (its upload / data-type sections start collapsed) */
-            .app-container { height: auto !important; min-height: 100vh; }
-            .left-sidebar { max-height: none; height: auto !important; flex-shrink: 0; overflow: visible !important; }
-            .main-content { overflow: visible !important; }
-
-            /* Per-sample controls stack on narrow screens */
-            #panelUC1 > div[style*="grid-template-columns"],
-            #panelUC2 > div[style*="grid-template-columns"],
-            #panelUC3 > div[style*="grid-template-columns"],
-            #uc1Results, #uc3Results,
-            #bxControls > div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
-            .xai-tabs { display: grid !important; grid-template-columns: 1fr 1fr; }
-            #xaiSpinner.floating { max-width: calc(100vw - 32px); }
-            #toastHost { left: 16px; right: 16px; max-width: none; }
-        }
-    </style>
+    <title>EXTRA-BRAIN · Explainable AI Workbench</title>
+    <meta name="color-scheme" content="light">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}?v={{ static_v }}">
+    <script>window.XAI_CONFIG = {{ {'username': username or 'admin', 'datasetsBucket': restfs_bucket_datasets or 'xai-datasets'}|tojson }};</script>
 </head>
 <body>
     <div class="app-container">
         <!-- Header -->
-        <div class="header">
+        <header class="header">
             <div class="header-brand">
-                <div class="header-logo">EB</div>
-                <h1>EXTRA-BRAIN XAI Dashboard</h1>
+                <div class="header-logo"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="9" cy="10" r="3"/><circle cx="23" cy="10" r="3"/><circle cx="16" cy="22" r="3"/><path d="M11.5 11.5l3 8M20.5 11.5l-3 8M12 10h8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></div>
+                <div class="brand-text">
+                    <h1>EXTRA-BRAIN</h1>
+                    <span class="brand-sub">Explainable AI workbench</span>
+                </div>
             </div>
             <div class="header-actions">
-                <div class="notification-badge" id="notificationBadge" title="Notifications">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                    </svg>
-                </div>
-                <div class="user-profile" id="userProfile">
+                <div class="user-profile" id="userProfile" title="Signed in">
                     <div class="user-avatar" id="userAvatar">A</div>
                     <span id="username">admin</span>
                 </div>
-                <a href="/logout" class="logout-btn">Logout</a>
+                <a href="/logout" class="btn btn-ghost btn-sm logout-btn">Sign out</a>
             </div>
-        </div>
-        
+        </header>
+
         <!-- Left Sidebar - Uploads -->
         <div class="left-sidebar">
             <!-- Data Upload -->
@@ -1282,27 +38,25 @@
                         <polyline points="17 8 12 3 7 8"></polyline>
                         <line x1="12" y1="3" x2="12" y2="15"></line>
                     </svg>
-                    Upload Data
+                    Upload data
                     <svg class="section-toggle" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
                 </h3>
                 <div class="sidebar-content">
-                <div class="upload-card" id="dataUploadArea">
-                    <div class="upload-icon">📄</div>
-                    <div class="upload-title">Upload Data File</div>
-                    <div class="upload-description">Drag and drop your data file here or click to browse (CSV, JSON, TXT)</div>
+                <div class="upload-card" id="dataUploadArea" role="button" tabindex="0" aria-label="Upload a data file">
+                    <span class="upload-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+                    <div class="upload-title">Drop a file or <span class="link">browse</span></div>
+                    <div class="upload-description">CSV, JSON or TXT</div>
                     <input type="file" id="dataFile" class="file-input" accept=".csv,.json,.txt">
                 </div>
-                <div class="upload-card" id="imageFolderUploadArea" style="margin-top: 12px;">
-                    <div class="upload-icon">📁</div>
-                    <div class="upload-title">Upload Image Folder</div>
-                    <div class="upload-description">Select a folder (YOLO/Roboflow export) or a .zip image dataset</div>
+                <div class="upload-alt" id="imageFolderUploadArea">
+                    <span class="upload-alt-label">Image dataset</span>
                     <input type="file" id="imageFolderFiles" class="file-input" webkitdirectory directory multiple>
-                    <input type="file" id="imageFolderZip" class="file-input" accept=".zip" style="display:none;">
-                    <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
-                        <button type="button" class="action-btn" style="font-size:0.8rem; padding:8px 12px;" onclick="document.getElementById('imageFolderFiles').click()">📂 Choose Folder</button>
-                        <button type="button" class="action-btn" style="font-size:0.8rem; padding:8px 12px;" onclick="document.getElementById('imageFolderZip').click()">🗜️ Choose Zip</button>
+                    <input type="file" id="imageFolderZip" class="file-input" accept=".zip">
+                    <div class="btn-row">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('imageFolderFiles').click()" title="YOLO / Roboflow export folder">Folder</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('imageFolderZip').click()">Zip file</button>
                     </div>
                 </div>
                 <div id="dataStatus"></div>
@@ -1319,21 +73,15 @@
                         <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                         <line x1="9" y1="3" x2="9" y2="21"></line>
                     </svg>
-                    Data Type
+                    Data type
                     <svg class="section-toggle" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
                 </h3>
                 <div class="sidebar-content">
-                <div class="preprocessing-option">
-                    <label style="display: flex; align-items: center; margin-bottom: 12px; cursor: pointer;">
-                        <input type="radio" name="dataType" value="text" id="dataTypeText" checked style="margin-right: 8px; cursor: pointer;">
-                        <span style="font-size: 0.875rem; color: #374151;">📝 Text / Sentiment</span>
-                    </label>
-                    <label style="display: flex; align-items: center; cursor: pointer;">
-                        <input type="radio" name="dataType" value="image" id="dataTypeImage" style="margin-right: 8px; cursor: pointer;">
-                        <span style="font-size: 0.875rem; color: #374151;">📸 Images</span>
-                    </label>
+                <div class="segmented" role="radiogroup" aria-label="Data type">
+                    <label class="segmented-option"><input type="radio" name="dataType" value="text" id="dataTypeText" checked><span>Text</span></label>
+                    <label class="segmented-option"><input type="radio" name="dataType" value="image" id="dataTypeImage"><span>Images</span></label>
                 </div>
                 </div>
                 <div class="progress-indicator" id="dataTypeProgress">
@@ -1347,16 +95,16 @@
                     <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                     </svg>
-                    Browse Datasets
+                    Datasets
                     <svg class="section-toggle" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
                 </h3>
                 <div class="sidebar-content">
                     <div class="dataset-list" id="datasetList">
-                        <div style="text-align: center; padding: 16px; color: #44546A; font-size: 0.85rem;">Loading datasets...</div>
+                        <div class="list-empty">Loading datasets…</div>
                     </div>
-                    <button class="action-btn" onclick="refreshDatasets()" style="margin-top: 8px; font-size: 0.8rem; padding: 8px 12px;">🔄 Refresh</button>
+                    <button type="button" class="btn btn-ghost btn-sm btn-block" onclick="refreshDatasets()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Refresh list</button>
                     <div id="datasetSelectStatus"></div>
                 </div>
             </div>
@@ -1365,57 +113,55 @@
         <!-- Main Content -->
         <div class="main-content">
             <div class="content-header">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <div>
-                        <h2>XAI Results & Visualizations</h2>
-                        <p id="contentDescription">View and analyze your explainable AI results</p>
-                    </div>
-                    <div id="dataTypeIndicator" style="display: none; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 0.9rem;"></div>
+                <div>
+                    <h2>Explainability workspace</h2>
+                    <p id="contentDescription">Choose a dataset to analyse it, or explain single predictions.</p>
                 </div>
+                <div id="dataTypeIndicator" hidden></div>
             </div>
 
-            <div style="display:flex; gap:0; border-bottom:2px solid #e0e0e0; margin-bottom:16px;">
-                <button type="button" id="mainTabBulk" onclick="switchMainTab('bulk')" style="padding:10px 24px; border:none; cursor:pointer; font-size:0.9rem; font-weight:600; background:transparent; border-bottom:3px solid #2E75B6; color:#2E75B6;">📊 Dataset Analysis</button>
-                <button type="button" id="mainTabPerSample" onclick="switchMainTab('persample')" style="padding:10px 24px; border:none; cursor:pointer; font-size:0.9rem; font-weight:600; background:transparent; border-bottom:3px solid transparent; color:#666;">🔬 Per-Sample XAI</button>
-            </div>
+            <nav class="main-tabs" role="tablist" aria-label="Views">
+                <button type="button" id="mainTabBulk" class="main-tab active" role="tab" aria-selected="true" onclick="switchMainTab('bulk')">Dataset analysis</button>
+                <button type="button" id="mainTabPerSample" class="main-tab" role="tab" aria-selected="false" onclick="switchMainTab('persample')">Per-sample explanations</button>
+            </nav>
 
             <div id="panelBulk">
             <div class="summary-stats" id="summaryStats" style="display: none;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                    <h3 style="margin: 0;"><span style="font-size: 1.5rem;">📊</span> Data Summary & Analysis Overview</h3>
-                    <div id="dataTypeBadge" style="padding: 8px 16px; border-radius: 20px; font-size: 0.875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;"></div>
+                <div class="section-head">
+                    <h3>Dataset summary</h3>
+                    <span id="dataTypeBadge" class="chip"></span>
                 </div>
                 <div class="stats-grid">
-                    <div class="stat-card"><h4>Dataset Shape</h4><div class="stat-value" id="dataShape">-</div><div class="stat-change">Rows × Columns</div></div>
-                    <div class="stat-card"><h4>Total Visualizations</h4><div class="stat-value" id="totalViz">0</div><div class="stat-change">Generated today</div></div>
-                    <div class="stat-card"><h4>Memory Usage</h4><div class="stat-value" id="memoryUsage">-</div><div class="stat-change">Dataset size</div></div>
-                    <div class="stat-card" id="avgTextLengthCard" style="display: none;"><h4>Avg Text Length</h4><div class="stat-value" id="avgTextLength">-</div><div class="stat-change">Characters</div></div>
-                    <div class="stat-card" id="sentimentAvgCard" style="display: none;"><h4>Sentiment Average</h4><div class="stat-value" id="sentimentAvg">-</div><div class="stat-change" id="sentimentRange">Range</div></div>
-                    <div class="stat-card" id="uniqueAssetsCard" style="display: none;"><h4>Unique Assets</h4><div class="stat-value" id="uniqueAssets">-</div><div class="stat-change">Total count</div></div>
-                    <div class="stat-card"><h4>Total Columns</h4><div class="stat-value" id="totalColumns">-</div><div class="stat-change">Features</div></div>
-                    <div class="stat-card" id="numericColumnsCard"><h4>Numeric Columns</h4><div class="stat-value" id="numericColumns">-</div><div class="stat-change">Count</div></div>
-                    <div class="stat-card" id="categoricalColumnsCard"><h4>Categorical Columns</h4><div class="stat-value" id="categoricalColumns">-</div><div class="stat-change">Count</div></div>
-                    <div class="stat-card" id="missingValuesCard"><h4>Missing Values</h4><div class="stat-value" id="missingValues">-</div><div class="stat-change">Total</div></div>
+                    <div class="stat-card"><h4>Shape</h4><div class="stat-value" id="dataShape">-</div><div class="stat-change">Rows × Columns</div></div>
+                    <div class="stat-card"><h4>Charts</h4><div class="stat-value" id="totalViz">0</div><div class="stat-change">In this analysis</div></div>
+                    <div class="stat-card"><h4>Size</h4><div class="stat-value" id="memoryUsage">-</div><div class="stat-change">In memory</div></div>
+                    <div class="stat-card" id="avgTextLengthCard" style="display: none;"><h4>Average text length</h4><div class="stat-value" id="avgTextLength">-</div><div class="stat-change">Characters</div></div>
+                    <div class="stat-card" id="sentimentAvgCard" style="display: none;"><h4>Average sentiment</h4><div class="stat-value" id="sentimentAvg">-</div><div class="stat-change" id="sentimentRange">Range</div></div>
+                    <div class="stat-card" id="uniqueAssetsCard" style="display: none;"><h4>Assets</h4><div class="stat-value" id="uniqueAssets">-</div><div class="stat-change">Unique</div></div>
+                    <div class="stat-card"><h4>Columns</h4><div class="stat-value" id="totalColumns">-</div><div class="stat-change">Features</div></div>
+                    <div class="stat-card" id="numericColumnsCard"><h4>Numeric columns</h4><div class="stat-value" id="numericColumns">-</div><div class="stat-change">Count</div></div>
+                    <div class="stat-card" id="categoricalColumnsCard"><h4>Categorical columns</h4><div class="stat-value" id="categoricalColumns">-</div><div class="stat-change">Count</div></div>
+                    <div class="stat-card" id="missingValuesCard"><h4>Missing values</h4><div class="stat-value" id="missingValues">-</div><div class="stat-change">Total</div></div>
                 </div>
             </div>
             
             <div class="results-grid" id="resultsContainer">
-                <div id="welcomeState" style="grid-column: 1 / -1; padding: 32px; color: #44546A; background:#fff; border:1px dashed #cbd5e1; border-radius:12px;">
-                    <h3 style="margin:0 0 6px 0;">Welcome to the EXTRA-BRAIN XAI Dashboard</h3>
-                    <p style="margin:0 0 18px 0; color:#64748b;">Explain how AI models reach their decisions — from conventional models (FinBERT, YOLO) to brain-like BCPNN models.</p>
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
-                        <div style="padding:14px; border-radius:10px; background:#f8fafc;"><strong>1 · Choose data</strong><div style="font-size:0.85rem; margin-top:4px;">Pick a dataset under <em>Browse datasets</em> or upload a CSV / image folder.</div></div>
-                        <div style="padding:14px; border-radius:10px; background:#f8fafc;"><strong>2 · Dataset analysis</strong><div style="font-size:0.85rem; margin-top:4px;">Overview charts with a one-line takeaway each.</div></div>
-                        <div style="padding:14px; border-radius:10px; background:#f8fafc;"><strong>3 · Per-sample XAI</strong><div style="font-size:0.85rem; margin-top:4px;">Explain single predictions; the <em>Brain-like · intrinsic</em> tab needs no upload.</div></div>
-                    </div>
+                <div id="welcomeState" class="welcome">
+                    <h3>Get started</h3>
+                    <p>See how AI models reach their decisions, from conventional models (FinBERT, YOLO) to brain-like BCPNN models.</p>
+                    <ol class="welcome-steps">
+                        <li><span class="step-num">1</span><div><strong>Choose data</strong><span>Pick a dataset in the sidebar, or upload a CSV or an image folder.</span></div></li>
+                        <li><span class="step-num">2</span><div><strong>Review the analysis</strong><span>Overview charts, each with a one-line takeaway.</span></div></li>
+                        <li><span class="step-num">3</span><div><strong>Explain predictions</strong><span>Open <em>Per-sample explanations</em>. The brain-like models need no upload.</span></div></li>
+                    </ol>
                 </div>
             </div>
             </div>
 
             <div id="panelPerSample" style="display:none; padding-top:8px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; border-bottom:2px solid #2E75B6; padding-bottom:12px;">
-                    <span style="font-size:0.85rem; color:#475569;">Explain single predictions, one example at a time.</span>
-                    <span id="xaiModelBadge" style="font-size:0.8rem; color:#1e3a5f; background:#eef4fb; border:1px solid #dbe3ee; padding:4px 10px; border-radius:999px;" title="The model whose decisions this tab explains"></span>
+                <div class="panel-intro">
+                    <span>Explain single predictions, one example at a time.</span>
+                    <span id="xaiModelBadge" class="chip" title="The model whose decisions this tab explains"></span>
                     <!-- Kept for loadXAIModels(); its value is not used, so it stays hidden -->
                     <select id="xaiModelSelect" style="display:none;" aria-hidden="true"><option value="">Loading models...</option></select>
                 </div>
@@ -1423,38 +169,38 @@
                 <!-- UC tabs (hidden when data type is clearly text vs image) -->
                 <div id="xaiSubTabRow" class="xai-tabs" role="tablist" aria-label="Explanation use case">
                     <button id="tabUC1" onclick="switchXAITab('uc1')" class="xai-tab" role="tab" aria-selected="false" title="UC1 · YOLO object detection, occlusion saliency">
-                        <span class="xai-tab-title">🖼️ Vision · objects</span><span class="xai-tab-sub">UC1 · YOLO · saliency</span></button>
+                        <span class="xai-tab-title">Vision · objects</span><span class="xai-tab-sub">UC1 · YOLO · saliency</span></button>
                     <button id="tabUC2" onclick="switchXAITab('uc2')" class="xai-tab" role="tab" aria-selected="false" title="UC2 · FinBERT news sentiment, occlusion and LIME">
-                        <span class="xai-tab-title">📝 Text · sentiment</span><span class="xai-tab-sub">UC2 · FinBERT · occlusion, LIME</span></button>
+                        <span class="xai-tab-title">Text · sentiment</span><span class="xai-tab-sub">UC2 · FinBERT · occlusion, LIME</span></button>
                     <button id="tabUC3" onclick="switchXAITab('uc3')" class="xai-tab" role="tab" aria-selected="false" title="UC3 · edge user allocation solutions">
-                        <span class="xai-tab-title">📡 Telecom · allocation</span><span class="xai-tab-sub">UC3 · edge user assignment</span></button>
+                        <span class="xai-tab-title">Telecom · allocation</span><span class="xai-tab-sub">UC3 · edge user assignment</span></button>
                     <button id="tabBCPNN" onclick="switchXAITab('bcpnn')" class="xai-tab" role="tab" aria-selected="false" title="Intrinsic explanations read from inside the BCPNN models (NERION methods, served by bxai)">
-                        <span class="xai-tab-title">🧠 Brain-like · intrinsic</span><span class="xai-tab-sub">BCPNN · terrain, digits, VaR</span></button>
+                        <span class="xai-tab-title">Brain-like · intrinsic</span><span class="xai-tab-sub">BCPNN · terrain, digits, VaR</span></button>
                 </div>
 
                 <!-- ── UC1 Panel ── -->
                 <div id="panelUC1" style="display:none;">
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                         <div>
-                            <label style="font-weight:600; font-size:0.85rem;">Select Image</label>
-                            <select id="uc1ImageSelect" onchange="loadUC1Image()" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc; margin-top:4px;">
+                            <label class="field-label">Select Image</label>
+                            <select id="uc1ImageSelect" onchange="loadUC1Image()" class="form-control">
                                 <option value="">-- load images --</option>
                             </select>
                         </div>
                         <div style="display:flex; gap:8px; align-items:end;">
-                            <button onclick="runUC1Predict()" class="action-btn btn-secondary-xai" style="padding:8px 16px; font-size:0.85rem;" title="Step 1: run YOLO and list what it detects">🤖 Detect objects</button>
-                            <button onclick="runUC1Saliency()" class="action-btn" style="padding:8px 16px; font-size:0.85rem; background:#2E75B6; color:#fff;" title="Step 2: explain one detection (can take a minute)">🔥 Explain detection</button>
+                            <button onclick="runUC1Predict()" class="btn btn-secondary" title="Step 1: run YOLO and list what it detects">Detect objects</button>
+                            <button onclick="runUC1Saliency()" class="btn btn-primary" title="Step 2: explain one detection (can take a minute)">Explain detection</button>
                         </div>
                     </div>
                     <!-- Saliency params -->
-                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:16px; padding:12px; background:#f8f9fa; border-radius:8px;">
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:16px; padding:12px; background:var(--surface-muted); border:1px solid var(--border); border-radius:var(--radius);">
                         <div>
-                            <label for="uc1DetIdx" style="font-size:0.8rem; font-weight:600;">Detection to explain<span class="field-hint">Number from the detections table (or click a row)</span></label>
-                            <input type="number" id="uc1DetIdx" value="0" min="0" style="width:100%; padding:6px; border-radius:4px; border:1px solid #ccc;">
+                            <label for="uc1DetIdx" class="field-label">Detection to explain<span class="field-hint">Number from the detections table (or click a row)</span></label>
+                            <input type="number" id="uc1DetIdx" value="0" min="0" class="form-control">
                         </div>
                         <div>
-                            <label for="uc1PatchStride" style="font-size:0.8rem; font-weight:600;">Detail level (patch × step)<span class="field-hint">Smaller = finer heatmap, but slower</span></label>
-                            <select id="uc1PatchStride" style="width:100%; padding:6px; border-radius:4px; border:1px solid #ccc;">
+                            <label for="uc1PatchStride" class="field-label">Detail level (patch × step)<span class="field-hint">Smaller = finer heatmap, but slower</span></label>
+                            <select id="uc1PatchStride" class="form-control">
                                 <option value="16,8">16 × 8</option>
                                 <option value="32,16">32 × 16</option>
                                 <option value="48,24">48 × 24</option>
@@ -1465,7 +211,7 @@
                             </select>
                         </div>
                         <div>
-                            <label for="uc1IoU" style="font-size:0.8rem; font-weight:600;">Match threshold (IoU)<span class="field-hint">How much a box must overlap to count as the same object</span></label>
+                            <label for="uc1IoU" class="field-label">Match threshold (IoU)<span class="field-hint">How much a box must overlap to count as the same object</span></label>
                             <input type="range" id="uc1IoU" min="0.1" max="0.9" step="0.05" value="0.4" oninput="document.getElementById('uc1IoUVal').textContent=this.value" style="width:100%;">
                             <span id="uc1IoUVal" style="font-size:0.8rem;">0.4</span>
                         </div>
@@ -1473,18 +219,18 @@
                     <!-- UC1 results -->
                     <div id="uc1Results" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
                         <div>
-                            <h4 style="margin:0 0 8px 0;">Image / Detections</h4>
-                            <div id="uc1ImageBox" style="min-height:200px; border:1px solid #eee; border-radius:8px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#fafafa;">
-                                <span style="color:#aaa;">Select an image</span>
+                            <h4 class="subhead">Image / Detections</h4>
+                            <div id="uc1ImageBox" class="viz-box">
+                                <span class="muted">Select an image</span>
                             </div>
                             <div id="uc1DetTable" style="margin-top:8px; font-size:0.8rem;"></div>
                         </div>
                         <div>
-                            <h4 style="margin:0 0 8px 0;">Saliency Heatmap</h4>
-                            <div id="uc1SaliencyBox" style="min-height:200px; border:1px solid #eee; border-radius:8px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#fafafa;">
-                                <span style="color:#aaa;">Run saliency to see heatmap</span>
+                            <h4 class="subhead">Saliency Heatmap</h4>
+                            <div id="uc1SaliencyBox" class="viz-box">
+                                <span class="muted">Run saliency to see heatmap</span>
                             </div>
-                            <div id="uc1StorageRef" style="margin-top:4px; font-size:0.75rem; color:#888;"></div>
+                            <div id="uc1StorageRef" style="margin-top:4px; font-size:0.75rem; color:var(--text-muted);"></div>
                         </div>
                     </div>
                 </div>
@@ -1493,36 +239,36 @@
                 <div id="panelUC2" style="display:none;">
                     <div style="display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:16px;">
                         <div>
-                            <label style="font-weight:600; font-size:0.85rem;">Sample Index</label>
+                            <label class="field-label">Sample Index</label>
                             <input type="range" id="uc2SampleIdx" min="0" max="19" value="0" oninput="loadUC2Sample(this.value)" style="width:100%;">
-                            <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:#888;"><span>0</span><span id="uc2IdxLabel">0</span><span id="uc2MaxLabel">19</span></div>
+                            <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted);"><span>0</span><span id="uc2IdxLabel">0</span><span id="uc2MaxLabel">19</span></div>
                         </div>
                         <div style="display:flex; gap:8px; align-items:end;">
-                            <button onclick="runUC2Predict()" class="action-btn btn-secondary-xai" style="padding:8px 12px; font-size:0.85rem;" title="Run FinBERT and compare with the dataset label">🤖 Predict</button>
+                            <button onclick="runUC2Predict()" class="btn btn-secondary" title="Run FinBERT and compare with the dataset label">Predict</button>
                         </div>
                     </div>
-                    <div id="uc2TextBox" style="padding:12px; background:#f8f9fa; border-radius:8px; margin-bottom:12px; font-size:0.9rem; min-height:60px; white-space:pre-wrap;"></div>
-                    <div id="uc2TrueLabel" style="font-size:0.8rem; margin-bottom:12px; color:#555;"></div>
+                    <div id="uc2TextBox" style="padding:12px; background:var(--surface-muted); border:1px solid var(--border); border-radius:var(--radius); margin-bottom:12px; font-size:0.9rem; min-height:60px; white-space:pre-wrap;"></div>
+                    <div id="uc2TrueLabel" style="font-size:0.8rem; margin-bottom:12px; color:var(--text-muted);"></div>
                     <!-- Model prediction -->
                     <div id="uc2PredBar" style="display:none; margin-bottom:16px;">
-                        <h4 style="margin:0 0 8px 0;">Model Prediction</h4>
+                        <h4 class="subhead">Model Prediction</h4>
                         <div style="display:flex; gap:16px;">
-                            <div style="flex:1; text-align:center;"><div style="font-size:0.75rem; color:#888;">Positive</div><div id="uc2PosScore" style="font-size:1.2rem; font-weight:700; color:#27ae60;">-</div></div>
-                            <div style="flex:1; text-align:center;"><div style="font-size:0.75rem; color:#888;">Negative</div><div id="uc2NegScore" style="font-size:1.2rem; font-weight:700; color:#e74c3c;">-</div></div>
-                            <div style="flex:1; text-align:center;"><div style="font-size:0.75rem; color:#888;">Neutral</div><div id="uc2NeuScore" style="font-size:1.2rem; font-weight:700; color:#3498db;">-</div></div>
+                            <div style="flex:1; text-align:center;"><div style="font-size:0.75rem; color:var(--text-muted);">Positive</div><div id="uc2PosScore" style="font-size:1.2rem; font-weight:700; color:#27ae60;">-</div></div>
+                            <div style="flex:1; text-align:center;"><div style="font-size:0.75rem; color:var(--text-muted);">Negative</div><div id="uc2NegScore" style="font-size:1.2rem; font-weight:700; color:#e74c3c;">-</div></div>
+                            <div style="flex:1; text-align:center;"><div style="font-size:0.75rem; color:var(--text-muted);">Neutral</div><div id="uc2NeuScore" style="font-size:1.2rem; font-weight:700; color:#3498db;">-</div></div>
                         </div>
                     </div>
                     <!-- XAI controls -->
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                         <div>
-                            <button onclick="runUC2Occlusion()" class="action-btn btn-secondary-xai" style="width:100%; padding:10px; font-size:0.85rem;" title="Hide each word in turn and measure how the prediction changes">🔍 Run occlusion</button>
+                            <button onclick="runUC2Occlusion()" class="btn btn-secondary btn-block" title="Hide each word in turn and measure how the prediction changes">Run occlusion</button>
                         </div>
                         <div>
                             <div style="display:flex; gap:8px; margin-bottom:6px;">
-                                <div style="flex:1;"><label style="font-size:0.75rem;">Features</label><input type="number" id="uc2LimeFeatures" value="10" min="3" max="20" style="width:100%; padding:4px; border:1px solid #ccc; border-radius:4px;"></div>
-                                <div style="flex:1;"><label style="font-size:0.75rem;">Samples</label><input type="number" id="uc2LimeSamples" value="100" min="50" max="500" step="50" style="width:100%; padding:4px; border:1px solid #ccc; border-radius:4px;"></div>
+                                <div style="flex:1;"><label class="field-label">Features</label><input type="number" id="uc2LimeFeatures" value="10" min="3" max="20" class="form-control"></div>
+                                <div style="flex:1;"><label class="field-label">Samples</label><input type="number" id="uc2LimeSamples" value="100" min="50" max="500" step="50" class="form-control"></div>
                             </div>
-                            <button onclick="runUC2Lime()" class="action-btn" style="width:100%; padding:10px; font-size:0.85rem; background:#2E75B6; color:#fff;" title="Perturb the text many times and fit a local model of FinBERT">🧪 Run LIME</button>
+                            <button onclick="runUC2Lime()" class="btn btn-primary btn-block" title="Perturb the text many times and fit a local model of FinBERT">Run LIME</button>
                         </div>
                     </div>
                     <!-- XAI results side by side -->
@@ -1534,36 +280,36 @@
 
                 <!-- ── BCPNN Intrinsic Panel (NERION methods via bxai-backend) ── -->
                 <div id="panelBCPNN" style="display:none;">
-                    <p style="font-size:0.85rem; color:#555; margin:0 0 12px 0;">
+                    <p style="font-size:0.85rem; color:var(--text-muted); margin:0 0 12px 0;">
                         <strong>Intrinsic</strong> explanations are read from inside the BCPNN models (weights, minicolumn
                         activity, evidence per input), not approximated from outside like saliency, occlusion or LIME.
                         Methods by NERION / KTH, served by the <code>bxai</code> service.
                     </p>
-                    <div id="bxStatus" style="font-size:0.8rem; margin-bottom:12px; padding:8px 12px; border-radius:6px; background:#f1f5f9; color:#475569;">Checking service…</div>
+                    <div id="bxStatus" style="font-size:0.8rem; margin-bottom:12px; padding:8px 12px; border-radius:6px; background:#f1f5f9; color:var(--text-muted);">Checking service…</div>
                     <div id="bxControls" style="display:none;">
                         <div style="display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:12px; margin-bottom:8px;">
                             <div>
-                                <label style="font-weight:600; font-size:0.85rem;">Model</label>
-                                <select id="bxModel" onchange="bxLoadMethods()" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc; margin-top:4px;"></select>
+                                <label class="field-label">Model</label>
+                                <select id="bxModel" onchange="bxLoadMethods()" class="form-control"></select>
                             </div>
                             <div>
-                                <label style="font-weight:600; font-size:0.85rem;">Method</label>
-                                <select id="bxMethod" onchange="bxRenderForm()" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc; margin-top:4px;"></select>
+                                <label class="field-label">Method</label>
+                                <select id="bxMethod" onchange="bxRenderForm()" class="form-control"></select>
                             </div>
                             <div>
-                                <label style="font-weight:600; font-size:0.85rem;">Precomputed cases</label>
-                                <select id="bxShowcase" onchange="bxApplyShowcase()" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc; margin-top:4px;"></select>
+                                <label class="field-label">Precomputed cases</label>
+                                <select id="bxShowcase" onchange="bxApplyShowcase()" class="form-control"></select>
                             </div>
                         </div>
-                        <p id="bxMethodSummary" style="font-size:0.8rem; color:#555; margin:4px 0 12px 0;"></p>
-                        <div style="display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:16px; padding:12px; background:#f8f9fa; border-radius:8px;">
+                        <p id="bxMethodSummary" style="font-size:0.8rem; color:var(--text-muted); margin:4px 0 12px 0;"></p>
+                        <div style="display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:16px; padding:12px; background:var(--surface-muted); border:1px solid var(--border); border-radius:var(--radius);">
                             <div>
                                 <div id="bxInputFields" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px;"></div>
                                 <div id="bxParamFields" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; margin-top:12px;"></div>
-                                <button onclick="bxRun()" id="bxRunBtn" class="action-btn" style="margin-top:12px; padding:8px 18px; font-size:0.85rem; background:#2E75B6; color:#fff;">🧠 Explain</button>
-                                <span id="bxRunState" style="margin-left:10px; font-size:0.8rem; color:#555;"></span>
+                                <button onclick="bxRun()" id="bxRunBtn" class="btn btn-primary" style="margin-top:12px;">Explain</button>
+                                <span id="bxRunState" style="margin-left:10px; font-size:0.8rem; color:var(--text-muted);"></span>
                             </div>
-                            <div id="bxPreview" style="display:flex; align-items:center; justify-content:center; min-height:120px; border:1px dashed #ccc; border-radius:8px; background:#fff; color:#aaa; font-size:0.8rem;">No input preview</div>
+                            <div id="bxPreview" style="display:flex; align-items:center; justify-content:center; min-height:120px; border:1px dashed var(--border); border-radius:8px; background:#fff; color:#aaa; font-size:0.8rem;">No input preview</div>
                         </div>
                     </div>
                     <div id="bxResult"></div>
@@ -1571,1106 +317,73 @@
 
                 <!-- ── UC3 Panel (telecom / EUA — reads solutions from uc3-telecom) ── -->
                 <div id="panelUC3" style="display:none;">
-                    <p style="font-size:0.85rem; color:#555; margin:0 0 12px 0;" title="Data layout: uc3-telecom/datasets/&lt;dataset&gt;/&lt;instance&gt;/ (three CSVs per instance)">
+                    <p style="font-size:0.85rem; color:var(--text-muted); margin:0 0 12px 0;" title="Data layout: uc3-telecom/datasets/&lt;dataset&gt;/&lt;instance&gt;/ (three CSVs per instance)">
                         Why did the optimiser assign each user (UE) to its edge server? Pick a network instance to see
                         how the solution compares with simple baselines (nearest server, greedy), then explain single users.
                     </p>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:12px;">
                         <div>
-                            <label style="font-weight:600; font-size:0.85rem;">Dataset</label>
-                            <select id="uc3DatasetSelect" onchange="onUC3DatasetChange()" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc; margin-top:4px;">
+                            <label class="field-label">Dataset</label>
+                            <select id="uc3DatasetSelect" onchange="onUC3DatasetChange()" class="form-control">
                                 <option value="">-- load datasets --</option>
                             </select>
                         </div>
                         <div>
-                            <label style="font-weight:600; font-size:0.85rem;">Instance</label>
-                            <select id="uc3InstanceSelect" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc; margin-top:4px;">
+                            <label class="field-label">Instance</label>
+                            <select id="uc3InstanceSelect" class="form-control">
                                 <option value="">-- select dataset first --</option>
                             </select>
                         </div>
                     </div>
                     <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
-                        <button onclick="runUC3Instance()" class="action-btn" style="width:auto; padding:10px 18px; font-size:0.85rem; background:#2E75B6; color:#fff;">📦 Analyse instance</button>
-                        <button onclick="runUC3Global()" class="action-btn btn-secondary-xai" style="width:auto; padding:10px 18px; font-size:0.85rem;" title="Summary across all instances (slower)">🌐 Dataset overview</button>
+                        <button onclick="runUC3Instance()" class="btn btn-primary">Analyse instance</button>
+                        <button onclick="runUC3Global()" class="btn btn-secondary" title="Summary across all instances (slower)">Dataset overview</button>
                     </div>
-                    <div id="uc3Meta" style="font-size:0.8rem; color:#666; margin-bottom:8px;"></div>
+                    <div id="uc3Meta" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;"></div>
                     <div id="uc3Metrics" style="display:none; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px;"></div>
                     <div id="uc3Results" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;"></div>
                     <div id="uc3Text" style="margin-top:12px;"></div>
-                    <div id="uc3UeSection" style="display:none; margin-top:20px; padding-top:16px; border-top:1px solid #ddd;">
-                        <h4 style="margin:0 0 10px 0;">Explain one UE</h4>
+                    <div id="uc3UeSection" style="display:none; margin-top:20px; padding-top:16px; border-top:1px solid var(--border);">
+                        <h4 class="subhead">Explain one UE</h4>
                         <div style="display:grid; grid-template-columns:1fr 2fr auto; gap:10px; margin-bottom:12px; align-items:end;">
                             <div>
-                                <label style="font-size:0.75rem; font-weight:600;">Filter</label>
-                                <select id="uc3UeFilter" onchange="fillUC3UeSelect()" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc;"></select>
+                                <label class="field-label">Filter</label>
+                                <select id="uc3UeFilter" onchange="fillUC3UeSelect()" class="form-control"></select>
                             </div>
                             <div>
-                                <label style="font-size:0.75rem; font-weight:600;">UE</label>
-                                <select id="uc3UeSelect" style="width:100%; padding:8px; border-radius:6px; border:1px solid #ccc;"></select>
+                                <label class="field-label">UE</label>
+                                <select id="uc3UeSelect" class="form-control"></select>
                             </div>
-                            <button onclick="runUC3Ue()" class="action-btn" style="padding:10px 16px; font-size:0.85rem; background:#2E75B6; color:#fff;">👤 Explain this user</button>
+                            <button onclick="runUC3Ue()" class="btn btn-primary">Explain this user</button>
                         </div>
                         <div id="uc3UeResult"></div>
                     </div>
                 </div>
 
                 <div id="xaiSpinner" role="status" aria-live="polite" style="display:none;">
-                    <div style="width:16px; height:16px; border:2.5px solid #2E75B6; border-top-color:transparent; border-radius:50%; animation:spin 0.8s linear infinite; flex-shrink:0;"></div>
+                    <div class="spinner" aria-hidden="true"></div>
                     <span id="xaiSpinnerText">Working…</span>
                 </div>
             </div>
         </div>
 
-        <style>
-            @keyframes spin { to { transform: rotate(360deg); } }
-            .xai-word { display:inline-block; padding:2px 3px; margin:1px; border-radius:3px; line-height:2.2; }
-        </style>
 
-        <script>
-        // ═══════════════════════════════════════════════════════════════
-        // Per-Sample XAI JavaScript (uses uploadedData from main dashboard script below)
-        // ═══════════════════════════════════════════════════════════════
-
-        let xaiSamples = [];
-        var xaiTextRef = '';
-        const PSX_DATASETS_BUCKET = '{{ restfs_bucket_datasets|default("xai-datasets") }}';
-        const PSX_USER_ID = '{{ username|default("admin") }}';
-
-        function getCurrentDatasetFilename() {
-            if (typeof uploadedData === 'undefined' || !uploadedData || !uploadedData.file_path) return '';
-            const fp = uploadedData.file_path;
-            return fp.split(/[/\\\\]/).pop() || '';
-        }
-
-        function getCurrentDatasetType() {
-            if (uploadedData && uploadedData.dataset_type) return uploadedData.dataset_type;
-            if (uploadedData && uploadedData.data_summary && uploadedData.data_summary.preprocessing_info) {
-                const fmt = uploadedData.data_summary.preprocessing_info.dataset_format;
-                if (fmt === 'yolo' || fmt === 'image_folder') return 'folder';
-            }
-            return 'file';
-        }
-
-        function getUC2TextRef() {
-            const fn = getCurrentDatasetFilename();
-            if (!fn) return '';
-            return 'minio://' + PSX_DATASETS_BUCKET + '/' + PSX_USER_ID + '/' + fn;
-        }
-
-        function hideXAISubTabs() {
-            const tabRow = document.getElementById('xaiSubTabRow');
-            if (tabRow) tabRow.style.display = 'none';
-        }
-
-        function showXAISubTabs() {
-            const tabRow = document.getElementById('xaiSubTabRow');
-            if (tabRow) tabRow.style.display = 'inline-flex';
-        }
-
-        function showPerSampleMessage(msg) {
-            const p1 = document.getElementById('panelUC1');
-            const p2 = document.getElementById('panelUC2');
-            const p3 = document.getElementById('panelUC3');
-            if (p1) p1.style.display = 'none';
-            if (p2) p2.style.display = 'none';
-            if (p3) p3.style.display = 'none';
-            const pb = document.getElementById('panelBCPNN');
-            if (pb) pb.style.display = 'none';
-            let msgDiv = document.getElementById('xaiNoDataMsg');
-            if (!msgDiv) {
-                msgDiv = document.createElement('div');
-                msgDiv.id = 'xaiNoDataMsg';
-                msgDiv.style.cssText = 'text-align:center; padding:40px 20px; color:#666; font-size:1rem;';
-                const panel = document.getElementById('panelPerSample');
-                if (panel) panel.prepend(msgDiv);
-            }
-            msgDiv.innerHTML = '<h3 style="color:#44546A;">🔬 Per-Sample Explainability</h3><p>' + msg + '</p>'
-                + '<p style="margin-top:12px;">Or open <strong>UC3 — Telecom</strong> (uses MinIO/RustFS instances, no upload required)'
-                + ' or <strong>BCPNN — Intrinsic</strong> (uses the partners\' model volume).</p>';
-            msgDiv.style.display = 'block';
-            showXAISubTabs();
-        }
-
-        function switchMainTab(tab) {
-            const bulk = document.getElementById('panelBulk');
-            const ps = document.getElementById('panelPerSample');
-            if (bulk) bulk.style.display = tab === 'bulk' ? 'block' : 'none';
-            if (ps) ps.style.display = tab === 'persample' ? 'block' : 'none';
-            const tb = document.getElementById('mainTabBulk');
-            const tp = document.getElementById('mainTabPerSample');
-            if (tb) {
-                tb.style.borderBottomColor = tab === 'bulk' ? '#2E75B6' : 'transparent';
-                tb.style.color = tab === 'bulk' ? '#2E75B6' : '#666';
-            }
-            if (tp) {
-                tp.style.borderBottomColor = tab === 'persample' ? '#2E75B6' : 'transparent';
-                tp.style.color = tab === 'persample' ? '#2E75B6' : '#666';
-            }
-            if (tab === 'persample') {
-                loadXAIModels();
-                showXAISubTabs();
-                if (typeof uploadedData === 'undefined' || !uploadedData) {
-                    showPerSampleMessage('Upload or select a dataset for UC1/UC2, or use UC3 with preloaded telecom instances.');
-                    switchXAITab('uc3');
-                    return;
-                }
-                const msgDiv = document.getElementById('xaiNoDataMsg');
-                if (msgDiv) msgDiv.style.display = 'none';
-                let dataType = (uploadedData.data_summary && uploadedData.data_summary.data_type) || uploadedData.data_type;
-                if (!dataType && typeof getSelectedDataType === 'function') {
-                    try { dataType = getSelectedDataType(); } catch (e) {}
-                }
-                if (dataType === 'image') {
-                    switchXAITab('uc1');
-                } else if (dataType === 'text' || dataType === 'sentiment') {
-                    switchXAITab('uc2');
-                } else {
-                    switchXAITab('uc2');
-                }
-            }
-        }
-
-        // ── Shared UI helpers ────────────────────────────────────────────────
-        function xaiEsc(v) {
-            return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        }
-
-        /** Non-blocking notification (replaces window.alert). type: error|warning|success|info */
-        function toast(message, type) {
-            type = type || 'info';
-            let host = document.getElementById('toastHost');
-            if (!host) {
-                host = document.createElement('div');
-                host.id = 'toastHost';
-                host.setAttribute('aria-live', 'polite');
-                document.body.appendChild(host);
-            }
-            const el = document.createElement('div');
-            el.className = 'toast ' + type;
-            el.setAttribute('role', type === 'error' ? 'alert' : 'status');
-            const icon = { error: '⚠️', warning: '⚠️', success: '✅', info: 'ℹ️' }[type] || 'ℹ️';
-            el.innerHTML = '<span>' + icon + '</span><span>' + xaiEsc(message) + '</span><button aria-label="Dismiss">×</button>';
-            el.querySelector('button').onclick = () => el.remove();
-            host.appendChild(el);
-            setTimeout(() => el.remove(), type === 'error' ? 9000 : 5000);
-        }
-
-        /** Turn backend/HTTP errors into a sentence a user can act on. */
-        function friendlyError(raw, context) {
-            const s = String(raw || '');
-            if (/422|Unprocessable/i.test(s) && context === 'saliency') return 'Nothing to explain: the detector found no object at that index in this image. Run "Detect objects" first, then pick a detection that exists.';
-            if (/rustfs|unparallel|minio|MaxRetryError|ConnectTimeout|S3Error|Connection refused/i.test(s))
-                return 'The shared EXTRA-BRAIN storage (RustFS) is not reachable right now, so this data cannot be read or saved. Please try again later.';
-            if (/401|Not authenticated/i.test(s)) return 'Your session has expired. Please sign in again.';
-            if (/timed? ?out|504/i.test(s)) return 'This took too long to finish. Please try again (or use a smaller setting).';
-            if (/Failed to fetch|NetworkError|503|unavailable/i.test(s)) return 'The analysis service is not reachable right now. Please try again in a moment.';
-            return s.replace(/^Error:\s*/, '') || 'Something went wrong.';
-        }
-
-        /** Dataset sentiment label → {cls, text}; numbers are FinBERT-style scores (−1 … +1). */
-        function parseSentimentLabel(label) {
-            if (label === null || label === undefined || label === '') return null;
-            const n = Number(label);
-            if (!Number.isNaN(n)) {
-                const cls = n > 0.05 ? 'positive' : n < -0.05 ? 'negative' : 'neutral';
-                return { cls, text: cls.charAt(0).toUpperCase() + cls.slice(1) + ' · ' + (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(2) };
-            }
-            const t = String(label).toLowerCase();
-            const cls = /pos/.test(t) ? 'positive' : /neg/.test(t) ? 'negative' : /neu/.test(t) ? 'neutral' : null;
-            return { cls, text: String(label) };
-        }
-
-        // ── BCPNN intrinsic XAI (NERION methods via /api/xai/intrinsic → bxai) ──
-        const BX = { status: null, methods: [], showcase: [], loaded: false, busy: false };
-        const BX_SKIP_INPUTS = ['png_base64', 'log_returns', 'dates'];
-        // Preview image kind per integer input field
-        const BX_PREVIEW_KIND = { patch: 'patch', image: 'image', id: 'image' };
-
-        function bxEsc(v) {
-            return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        }
-
-        function bxTypes(prop) {
-            if (!prop) return [];
-            if (prop.type) return [prop.type];
-            return (prop.anyOf || []).map(p => p.type).filter(Boolean);
-        }
-
-        function bxRange(prop) {
-            const src = (prop.anyOf || [prop]).find(p => p.type === 'integer' || p.type === 'number') || prop;
-            return { min: src.minimum, max: src.maximum };
-        }
-
-        function bxErr(body, fallback) {
-            if (body && body.error) return body.error.message || body.error.code || JSON.stringify(body.error);
-            return fallback;
-        }
-
-        function bxInit() {
-            if (BX.loaded) return;
-            const st = document.getElementById('bxStatus');
-            fetch('/api/xai/intrinsic/status').then(r => r.json()).then(s => {
-                BX.status = s;
-                if (!s.configured) {
-                    st.innerHTML = '⚪ Not configured. Start the <code>bxai</code> service (<code>docker compose --profile intrinsic up -d bxai</code>) and set <code>BXAI_API_URL=http://bxai:8000</code>.';
-                    return;
-                }
-                if (!s.available) {
-                    st.innerHTML = '🔴 The intrinsic XAI service is not reachable. Check that the <code>bxai</code> container is running.';
-                    return;
-                }
-                const enabled = (s.models || []).filter(m => m.enabled);
-                const off = (s.models || []).filter(m => !m.enabled).map(m => m.id);
-                st.innerHTML = '🟢 bxai ' + bxEsc(s.version || '') + ' · model volume ' + bxEsc(s.volume_version || '—')
-                    + (off.length ? ' · switched off here: ' + bxEsc(off.join(', ')) : '');
-                const sel = document.getElementById('bxModel');
-                sel.innerHTML = enabled.map(m => '<option value="' + bxEsc(m.id) + '">' + bxEsc(m.title || m.id) + '</option>').join('');
-                document.getElementById('bxControls').style.display = enabled.length ? 'block' : 'none';
-                if (!enabled.length) st.innerHTML += ' · no models enabled';
-                BX.loaded = true;
-                if (enabled.length) bxLoadMethods();
-            }).catch(() => { st.textContent = 'Could not reach the dashboard API.'; });
-        }
-
-        function bxLoadMethods() {
-            const model = document.getElementById('bxModel').value;
-            document.getElementById('bxResult').innerHTML = '';
-            Promise.all([
-                fetch('/api/xai/intrinsic/' + model + '/methods').then(r => r.json()),
-                fetch('/api/xai/intrinsic/' + model + '/showcase').then(r => r.json()).catch(() => [])
-            ]).then(([methods, showcase]) => {
-                BX.methods = Array.isArray(methods) ? methods : [];
-                BX.showcase = Array.isArray(showcase) ? showcase : [];
-                document.getElementById('bxMethod').innerHTML = BX.methods
-                    .map(m => '<option value="' + bxEsc(m.id) + '">' + bxEsc(m.title || m.id) + '</option>').join('');
-                bxRenderForm();
-            });
-        }
-
-        function bxCurrentMethod() {
-            const id = document.getElementById('bxMethod').value;
-            return BX.methods.find(m => m.id === id);
-        }
-
-        function bxField(name, prop, value, prefix) {
-            const types = bxTypes(prop);
-            const id = prefix + '_' + name;
-            const label = '<label style="font-size:0.8rem; font-weight:600;" title="' + bxEsc(prop.description || '') + '">'
-                + bxEsc(prop.title || name) + '</label>';
-            const base = 'width:100%; padding:6px; border-radius:4px; border:1px solid #ccc;';
-            const enumVals = prop.enum || ((prop.anyOf || []).find(p => p.enum) || {}).enum;
-            let ctl;
-            if (enumVals) {
-                ctl = '<select id="' + id + '" style="' + base + '">' + enumVals.map(v =>
-                    '<option' + (v === value ? ' selected' : '') + '>' + bxEsc(v) + '</option>').join('') + '</select>';
-            } else if (types.includes('boolean')) {
-                ctl = '<div><input type="checkbox" id="' + id + '"' + (value ? ' checked' : '') + '></div>';
-            } else if (types.includes('integer') || types.includes('number')) {
-                const rg = bxRange(prop);
-                ctl = '<input type="number" id="' + id + '" value="' + (value ?? '') + '"'
-                    + (rg.min !== undefined ? ' min="' + rg.min + '"' : '') + (rg.max !== undefined ? ' max="' + rg.max + '"' : '')
-                    + ' placeholder="' + (rg.max !== undefined ? rg.min + '–' + rg.max : '') + '" style="' + base + '"'
-                    + (prefix === 'bxIn' && BX_PREVIEW_KIND[name] ? ' oninput="bxPreview()"' : '') + '>';
-            } else {
-                const isDate = /date|end/i.test(name);
-                ctl = '<input type="' + (isDate ? 'date' : 'text') + '" id="' + id + '" value="' + bxEsc(value ?? '') + '" style="' + base + '">';
-            }
-            return '<div>' + label + ctl + '</div>';
-        }
-
-        function bxRenderForm(fill) {
-            const m = bxCurrentMethod();
-            const inBox = document.getElementById('bxInputFields');
-            const pBox = document.getElementById('bxParamFields');
-            inBox.innerHTML = ''; pBox.innerHTML = '';
-            document.getElementById('bxResult').innerHTML = '';
-            if (!m) return;
-            document.getElementById('bxMethodSummary').textContent = (m.scope === 'model' ? 'Model-level · ' : 'Per input · ') + (m.summary || '');
-            const inProps = (m.input_schema && m.input_schema.properties) || {};
-            const inVals = (fill && fill.input) || {};
-            Object.entries(inProps).forEach(([name, prop]) => {
-                if (BX_SKIP_INPUTS.includes(name)) return;
-                const t = bxTypes(prop);
-                if (!(t.includes('integer') || t.includes('string'))) return;   // skip raw arrays
-                inBox.insertAdjacentHTML('beforeend', bxField(name, prop, inVals[name], 'bxIn'));
-            });
-            const pProps = (m.params_schema && m.params_schema.properties) || {};
-            const pVals = (fill && fill.params) || {};
-            Object.entries(pProps).forEach(([name, prop]) => {
-                pBox.insertAdjacentHTML('beforeend', bxField(name, prop, pVals[name] ?? prop.default, 'bxP'));
-            });
-            if (!inBox.innerHTML && !pBox.innerHTML) {
-                inBox.innerHTML = '<span style="font-size:0.8rem; color:#666;">No input needed: this explains the model itself.</span>';
-            }
-            const cases = BX.showcase.filter(c => c.method === m.id);
-            document.getElementById('bxShowcase').innerHTML = '<option value="">' + (cases.length ? '— choose (' + cases.length + ') —' : '— none —') + '</option>'
-                + cases.map((c, i) => '<option value="' + i + '">' + bxEsc(c.label || ('case ' + (i + 1))) + '</option>').join('');
-            bxPreview();
-        }
-
-        function bxApplyShowcase() {
-            const m = bxCurrentMethod();
-            const idx = document.getElementById('bxShowcase').value;
-            if (!m || idx === '') return;
-            const c = BX.showcase.filter(x => x.method === m.id)[Number(idx)];
-            if (!c) return;
-            const keep = idx;
-            bxRenderForm({ input: c.input || {}, params: c.params || {} });
-            document.getElementById('bxShowcase').value = keep;
-        }
-
-        function bxCollect(prefix, schema) {
-            const out = {};
-            Object.entries((schema && schema.properties) || {}).forEach(([name, prop]) => {
-                const el = document.getElementById(prefix + '_' + name);
-                if (!el) return;
-                const t = bxTypes(prop);
-                if (el.type === 'checkbox') { out[name] = el.checked; return; }
-                if (el.value === '') return;
-                out[name] = (t.includes('integer')) ? parseInt(el.value, 10) : (t.includes('number') ? parseFloat(el.value) : el.value);
-            });
-            return out;
-        }
-
-        function bxPreview() {
-            const box = document.getElementById('bxPreview');
-            const model = document.getElementById('bxModel').value;
-            const m = bxCurrentMethod();
-            const inputs = m ? bxCollect('bxIn', m.input_schema) : {};
-            const name = Object.keys(BX_PREVIEW_KIND).find(k => inputs[k] !== undefined);
-            if (!name) { box.innerHTML = 'No input preview'; return; }
-            const url = '/api/xai/intrinsic/' + model + '/inputs/' + BX_PREVIEW_KIND[name] + '/' + inputs[name] + '/png';
-            box.innerHTML = '<img src="' + url + '" alt="input" style="max-width:100%; max-height:200px; image-rendering:pixelated;" onerror="this.parentNode.textContent=\'No preview for this id\'">';
-        }
-
-        function bxRun() {
-            if (BX.busy) return;
-            const model = document.getElementById('bxModel').value;
-            const m = bxCurrentMethod();
-            if (!m) return;
-            const body = { params: bxCollect('bxP', m.params_schema) };
-            const input = bxCollect('bxIn', m.input_schema);
-            if (Object.keys(input).length) body.input = input;
-            const state = document.getElementById('bxRunState');
-            const btn = document.getElementById('bxRunBtn');
-            BX.busy = true; btn.disabled = true;
-            const t0 = Date.now();
-            const tick = setInterval(() => { state.textContent = 'Computing… ' + Math.round((Date.now() - t0) / 1000) + 's'; }, 500);
-            const done = (msg) => { clearInterval(tick); BX.busy = false; btn.disabled = false; state.textContent = msg || ''; };
-            fetch('/api/xai/intrinsic/' + model + '/' + m.id, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-            }).then(r => r.json().then(j => [r.status, j])).then(([code, j]) => {
-                if (code === 200) { done(); bxRender(j); return; }
-                if (code === 202 && j.poll) { bxPoll(j.poll, t0, done); return; }
-                done(); bxShowError(bxErr(j, 'Request failed (' + code + ')'));
-            }).catch(e => { done(); bxShowError(String(e)); });
-        }
-
-        function bxPoll(url, t0, done) {
-            fetch(url).then(r => r.json().then(j => [r.status, j])).then(([code, j]) => {
-                if (code === 200) { done(); bxRender(j); return; }
-                if ((code === 202 || code === 404) && Date.now() - t0 < 180000) { setTimeout(() => bxPoll(url, t0, done), 2000); return; }
-                done(); bxShowError(bxErr(j, 'Timed out waiting for the explanation'));
-            }).catch(e => { done(); bxShowError(String(e)); });
-        }
-
-        function bxShowError(msg) {
-            document.getElementById('bxResult').innerHTML = '<div style="padding:12px; border-radius:8px; background:#fdecea; color:#a12622; font-size:0.85rem;">⚠️ ' + bxEsc(msg) + '</div>';
-        }
-
-        function bxFmt(v) {
-            if (v === null || v === undefined) return '—';
-            if (typeof v === 'number') return Number.isInteger(v) ? String(v) : (Math.abs(v) < 0.01 || Math.abs(v) >= 1e4 ? v.toExponential(3) : v.toFixed(4));
-            if (Array.isArray(v)) return v.length > 12 ? '[' + v.slice(0, 12).map(bxFmt).join(', ') + ', … (' + v.length + ')]' : '[' + v.map(bxFmt).join(', ') + ']';
-            if (typeof v === 'object') return Object.entries(v).map(([k, x]) => k + ': ' + bxFmt(x)).join(' · ');
-            return String(v);
-        }
-
-        function bxRender(e) {
-            const srcColor = { precomputed: '#2E75B6', cached: '#5b8c3a', memory: '#5b8c3a', computed: '#a15c00' }[e.source] || '#666';
-            const rows = Object.entries(e.summary || {}).map(([k, v]) =>
-                '<tr><td style="padding:4px 8px; color:#555; white-space:nowrap; vertical-align:top;">' + bxEsc(k.replace(/_/g, ' ')) + '</td>'
-                + '<td style="padding:4px 8px; font-family:monospace; font-size:0.8rem; word-break:break-word;">' + bxEsc(bxFmt(v)) + '</td></tr>').join('');
-            const checks = e.checks && typeof e.checks === 'object' ? Object.entries(e.checks) : [];
-            // Checks are identities the service verified on this explanation: booleans, or
-            // numeric residuals (≈ 0 means the decomposition reproduces the model exactly).
-            const checkHtml = checks.length ? '<details style="margin-top:8px; font-size:0.75rem; color:#555;"><summary style="cursor:pointer;">Checks (' + checks.length + ')</summary>'
-                + '<table style="margin-top:4px; border-collapse:collapse;">' + checks.map(([k, v]) => {
-                    const ok = (v === true) || (v && v.ok === true) || (v && v.pass === true);
-                    const bad = (v === false) || (v && (v.ok === false || v.pass === false));
-                    const val = (typeof v === 'boolean') ? (ok ? '✅' : '❌') : bxFmt(v && typeof v === 'object' && 'value' in v ? v.value : v);
-                    return '<tr><td style="padding:1px 8px 1px 0;">' + bxEsc(k.replace(/_/g, ' ')) + '</td><td style="font-family:monospace;">' + (bad ? '❌ ' : '') + bxEsc(val) + '</td></tr>';
-                }).join('') + '</table></details>' : '';
-            const figs = Object.entries(e.figures || {}).map(([name, url]) =>
-                '<figure style="margin:0;"><figcaption style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.04em; color:#666; margin-bottom:4px;">' + bxEsc(name.replace(/_/g, ' ')) + '</figcaption>'
-                + '<a href="' + url + '" target="_blank" rel="noopener"><img src="' + url + '" alt="' + bxEsc(name) + '" style="width:100%; border:1px solid #e5e7eb; border-radius:6px; background:#fff;"></a></figure>').join('');
-            document.getElementById('bxResult').innerHTML =
-                '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:0.8rem;">'
-                + '<span style="padding:2px 8px; border-radius:10px; color:#fff; background:' + srcColor + ';">' + bxEsc(e.source || '') + '</span>'
-                + '<span style="color:#555;">' + bxEsc(e.model + ' · ' + e.method) + (e.elapsed_s != null ? ' · ' + Number(e.elapsed_s).toFixed(2) + ' s' : '') + '</span>'
-                + '<span style="color:#999; font-family:monospace;" title="Content key: same model, method, input and params give the same key">' + bxEsc(String(e.key || '').slice(0, 12)) + '…</span></div>'
-                + '<div style="display:grid; grid-template-columns:minmax(260px, 1fr) 2fr; gap:16px; align-items:start;">'
-                + '<div><h4 style="margin:0 0 6px 0;">Summary</h4><table style="width:100%; border-collapse:collapse; font-size:0.85rem;">' + rows + '</table>' + checkHtml + '</div>'
-                + '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px;">' + (figs || '<span style="color:#999;">No figures</span>') + '</div>'
-                + '</div>';
-        }
-
-        function switchXAITab(tab) {
-            const msgDiv = document.getElementById('xaiNoDataMsg');
-            if (msgDiv && tab !== 'uc3') msgDiv.style.display = 'none';
-            if (tab === 'uc3' && msgDiv) msgDiv.style.display = 'none';
-            document.getElementById('panelUC1').style.display = tab === 'uc1' ? 'block' : 'none';
-            document.getElementById('panelUC2').style.display = tab === 'uc2' ? 'block' : 'none';
-            const p3 = document.getElementById('panelUC3');
-            if (p3) p3.style.display = tab === 'uc3' ? 'block' : 'none';
-            const pb = document.getElementById('panelBCPNN');
-            if (pb) pb.style.display = tab === 'bcpnn' ? 'block' : 'none';
-            if (tab === 'bcpnn' && msgDiv) msgDiv.style.display = 'none';
-            [['uc1', 'tabUC1'], ['uc2', 'tabUC2'], ['uc3', 'tabUC3'], ['bcpnn', 'tabBCPNN']].forEach(([key, id]) => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.classList.toggle('active', tab === key);
-                el.setAttribute('aria-selected', tab === key ? 'true' : 'false');
-            });
-            try { sessionStorage.setItem('xaiTab', tab); } catch (e) {}
-            const badge = document.getElementById('xaiModelBadge');
-            if (badge) {
-                badge.textContent = 'Model: ' + ({
-                    uc1: 'YOLO object detector',
-                    uc2: 'FinBERT sentiment classifier',
-                    uc3: 'Edge user allocation solver (optimisation, no ML model)',
-                    bcpnn: 'BCPNN brain-like models (served by bxai)',
-                }[tab] || '—');
-            }
-            if (tab === 'uc1') loadUC1Images();
-            if (tab === 'uc2') loadUC2Samples();
-            if (tab === 'uc3') loadUC3Instances();
-            if (tab === 'bcpnn') bxInit();
-        }
-
-        function loadXAIModels() {
-            fetch('/api/xai/models').then(r => r.json()).then(data => {
-                const sel = document.getElementById('xaiModelSelect');
-                sel.innerHTML = '';
-                (data.models || []).forEach(m => {
-                    const opt = document.createElement('option');
-                    opt.value = m.id;
-                    opt.textContent = m.name + ' (' + m.use_case.toUpperCase() + ')';
-                    sel.appendChild(opt);
-                });
-                if (!data.models || data.models.length === 0) sel.innerHTML = '<option>No models available</option>';
-            }).catch(() => {
-                document.getElementById('xaiModelSelect').innerHTML = '<option>Model service unavailable</option>';
-            });
-        }
-
-        // Floating progress pill (always visible, with elapsed time) for long XAI runs
-        let _xaiSpinTimer = null;
-        function showXAISpinner(msg) {
-            const el = document.getElementById('xaiSpinner');
-            const label = (msg || 'Working…').replace(/\.\.\.$/, '…');
-            const t0 = Date.now();
-            const render = () => {
-                const s = Math.round((Date.now() - t0) / 1000);
-                document.getElementById('xaiSpinnerText').textContent = label + (s >= 2 ? ' ' + s + 's' : '');
-            };
-            render();
-            clearInterval(_xaiSpinTimer);
-            _xaiSpinTimer = setInterval(render, 1000);
-            el.classList.add('floating');
-            el.style.display = 'flex';
-        }
-        function hideXAISpinner() {
-            clearInterval(_xaiSpinTimer);
-            document.getElementById('xaiSpinner').style.display = 'none';
-        }
-
-        // ── UC1 ──
-        function loadUC1Images() {
-            const currentFile = getCurrentDatasetFilename();
-            if (!currentFile) {
-                const sel = document.getElementById('uc1ImageSelect');
-                sel.innerHTML = '<option value="">No dataset filename — select a dataset first</option>';
-                return;
-            }
-            const url = '/api/xai/uc1/images-from-current?filename=' + encodeURIComponent(currentFile) + '&n=50';
-            fetch(url).then(r => r.json()).then(data => {
-                const sel = document.getElementById('uc1ImageSelect');
-                const keep = sel.value;  // keep the user's choice when the tab is re-opened
-                sel.innerHTML = '<option value="">— choose an image —</option>';
-                (data.images || []).forEach(function(img) {
-                    const opt = document.createElement('option');
-                    opt.value = img.path;
-                    const file = String(img.path || '').split('/').pop();
-                    const label = img.label && img.label !== 'unknown' ? ' · ' + img.label : '';
-                    opt.textContent = '#' + img.index + ' · ' + file + label;
-                    opt.dataset.source = 'uploaded';
-                    sel.appendChild(opt);
-                });
-                if (!data.images || data.images.length === 0) {
-                    sel.innerHTML = '<option value="">No images found in this dataset</option>';
-                } else if (keep && [...sel.options].some(o => o.value === keep)) {
-                    sel.value = keep;
-                }
-            }).catch(function() {
-                document.getElementById('uc1ImageSelect').innerHTML = '<option value="">Failed to load images</option>';
-            });
-        }
-
-        function loadUC1Image() {
-            const sel = document.getElementById('uc1ImageSelect');
-            if (!sel.value) return;
-            const path = sel.value.split('/').map(function(p) { return encodeURIComponent(p); }).join('/');
-            const primary = '/api/xai/uc1/uploaded-image/' + path;
-            const fallbackPath = '/api/xai/uc1/image/' + path;
-            const box = document.getElementById('uc1ImageBox');
-            box.innerHTML = '';
-            const img = document.createElement('img');
-            img.style.maxWidth = '100%';
-            img.style.maxHeight = '400px';
-            img.onerror = function() {
-                img.onerror = null;
-                img.src = fallbackPath;
-            };
-            img.src = primary;
-            box.appendChild(img);
-        }
-
-        function getUC1ImageRef() {
-            const sel = document.getElementById('uc1ImageSelect');
-            const v = sel && sel.value;
-            if (!v) return '';
-            if (v.startsWith('train/')) {
-                return 'minio://uc1-robotics/' + v;
-            }
-            if (v.includes('/') || getCurrentDatasetType() === 'folder') {
-                return 'local://uploads/' + v;
-            }
-            return 'minio://uc1-robotics/' + PSX_USER_ID + '/' + v;
-        }
-
-        function runUC1Predict() {
-            const ref = getUC1ImageRef();
-            if (!ref) return toast('Select an image first', 'warning');
-            showXAISpinner('Running object detection...');
-            fetch('/api/xai/uc1/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({image_ref: ref}) })
-                .then(r => r.json()).then(data => {
-                    hideXAISpinner();
-                    const dets = (data.detections || [[]])[0];
-                    if (!dets.length) {
-                        document.getElementById('uc1DetTable').innerHTML = '<div class="xai-notice warning">No objects detected in this image, so there is nothing to explain. Try another image.</div>';
-                        return;
-                    }
-                    const cur = parseInt(document.getElementById('uc1DetIdx').value) || 0;
-                    let html = '<div style="font-size:0.75rem; color:#6b7280; margin-bottom:4px;">Click a detection to explain it.</div>'
-                        + '<table style="width:100%; border-collapse:collapse; font-size:0.8rem;">'
-                        + '<tr style="background:#f0f0f0;"><th style="padding:4px;">#</th><th>Object</th><th>Confidence</th><th title="x1, y1, x2, y2 as a fraction of the image">Box</th></tr>';
-                    dets.forEach((d, i) => {
-                        html += '<tr class="det-row' + (i === cur ? ' selected' : '') + '" data-idx="' + i + '" tabindex="0">'
-                            + '<td style="padding:4px; text-align:center;">' + i + '</td><td>' + xaiEsc(d.class_name) + '</td>'
-                            + '<td>' + (d.confidence * 100).toFixed(0) + '%</td>'
-                            + '<td style="color:#6b7280;">' + d.bbox.map(v => v.toFixed(2)).join(', ') + '</td></tr>';
-                    });
-                    html += '</table>';
-                    const box = document.getElementById('uc1DetTable');
-                    box.innerHTML = html;
-                    box.querySelectorAll('.det-row').forEach(row => {
-                        const pick = () => {
-                            document.getElementById('uc1DetIdx').value = row.dataset.idx;
-                            box.querySelectorAll('.det-row').forEach(r => r.classList.toggle('selected', r === row));
-                        };
-                        row.onclick = pick;
-                        row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
-                    });
-                }).catch(e => { hideXAISpinner(); toast('Prediction failed: ' + friendlyError(e.message), 'error'); });
-        }
-
-        function runUC1Saliency() {
-            const ref = getUC1ImageRef();
-            if (!ref) return toast('Select an image first', 'warning');
-            const ps = document.getElementById('uc1PatchStride').value.split(',');
-            showXAISpinner('Computing saliency (may take 30s+)...');
-            fetch('/api/xai/uc1/saliency', {
-                method:'POST', headers:{'Content-Type':'application/json'},
-                body: JSON.stringify({
-                    image_ref: ref,
-                    detection_index: parseInt(document.getElementById('uc1DetIdx').value),
-                    patch_size: parseInt(ps[0]),
-                    stride: parseInt(ps[1]),
-                    iou_thres: parseFloat(document.getElementById('uc1IoU').value)
-                })
-            }).then(r => r.json()).then(data => {
-                hideXAISpinner();
-                if (data.error) { document.getElementById('uc1SaliencyBox').innerHTML = '<div class="xai-notice warning">' + xaiEsc(friendlyError(data.error, 'saliency')) + '</div>'; return; }
-                document.getElementById('uc1SaliencyBox').innerHTML = '<img src="data:image/png;base64,' + data.result + '" style="max-width:100%; max-height:400px;">';
-                const refEl = document.getElementById('uc1StorageRef');
-                refEl.textContent = data.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
-                refEl.title = data.storage_ref || '';
-            }).catch(e => { hideXAISpinner(); toast('Saliency failed: ' + friendlyError(e.message, 'saliency'), 'error'); });
-        }
-
-        // ── UC2 ──
-        function loadUC2Samples() {
-            fetch('/api/xai/persample/samples?n=50')
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (data.error) {
-                        document.getElementById('uc2TextBox').textContent = data.error;
-                        return;
-                    }
-                    xaiSamples = data.samples || [];
-                    var maxIdx = Math.max(0, xaiSamples.length - 1);
-                    document.getElementById('uc2MaxLabel').textContent = maxIdx;
-                    document.getElementById('uc2SampleIdx').max = maxIdx;
-                    if (xaiSamples.length > 0) {
-                        loadUC2Sample(0);
-                        exportForXAI();
-                    } else {
-                        document.getElementById('uc2TextBox').textContent = 'No text samples found in this dataset.';
-                    }
-                })
-                .catch(function(err) {
-                    document.getElementById('uc2TextBox').textContent = 'Failed to load samples. Make sure data is uploaded and ingested first.';
-                });
-        }
-
-        function exportForXAI() {
-            fetch('/api/xai/persample/export-csv', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (data.text_ref) {
-                        xaiTextRef = data.text_ref;
-                        console.log('XAI export ready:', xaiTextRef);
-                    }
-                })
-                .catch(function(err) { console.warn('Export for XAI failed:', err); });
-        }
-
-        function loadUC2Sample(idx) {
-            idx = parseInt(idx);
-            document.getElementById('uc2IdxLabel').textContent = idx;
-            document.getElementById('uc2SampleIdx').value = idx;
-            if (idx < xaiSamples.length) {
-                var s = xaiSamples[idx];
-                document.getElementById('uc2TextBox').textContent = s.text || '(empty)';
-                var parsed = parseSentimentLabel(s.sentiment);
-                var asset = s.asset ? ' · Asset: ' + xaiEsc(s.asset) : '';
-                document.getElementById('uc2TrueLabel').innerHTML = '<strong>Dataset label:</strong> '
-                    + (parsed ? xaiEsc(parsed.text) : '<em>none</em>') + asset;
-            }
-            document.getElementById('uc2OcclusionResult').innerHTML = '';
-            document.getElementById('uc2LimeResult').innerHTML = '';
-            document.getElementById('uc2PredBar').style.display = 'none';
-        }
-
-        function runUC2Predict() {
-            const idx = parseInt(document.getElementById('uc2SampleIdx').value);
-            if (idx >= xaiSamples.length) return;
-            const text = xaiSamples[idx].text;
-            showXAISpinner('Running FinBERT prediction...');
-            fetch('/api/xai/uc2/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text}) })
-                .then(r => r.json()).then(data => {
-                    hideXAISpinner();
-                    const p = (data.predictions || [{}])[0];
-                    document.getElementById('uc2PosScore').textContent = (p.positive || 0).toFixed(3);
-                    document.getElementById('uc2NegScore').textContent = (p.negative || 0).toFixed(3);
-                    document.getElementById('uc2NeuScore').textContent = (p.neutral || 0).toFixed(3);
-                    // Compare the model's top class with the dataset label
-                    const scores = { positive: p.positive || 0, negative: p.negative || 0, neutral: p.neutral || 0 };
-                    const predCls = Object.keys(scores).reduce((a, b) => scores[a] >= scores[b] ? a : b);
-                    const label = parseSentimentLabel(xaiSamples[idx].sentiment);
-                    const bar = document.getElementById('uc2PredBar');
-                    let badge = document.getElementById('uc2AgreeBadge');
-                    if (!badge) {
-                        badge = document.createElement('div');
-                        badge.id = 'uc2AgreeBadge';
-                        badge.style.cssText = 'margin-top:8px; font-size:0.8rem; color:#374151;';
-                        bar.appendChild(badge);
-                    }
-                    if (label && label.cls) {
-                        const agree = label.cls === predCls;
-                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(0) + '%)'
-                            + '<span class="agree-badge ' + (agree ? 'ok' : 'bad') + '">'
-                            + (agree ? '✓ agrees with label' : '✗ disagrees with label (' + label.cls + ')') + '</span>'
-                            + (agree ? '' : '<div style="margin-top:4px; color:#6b7280;">Worth explaining: occlusion and LIME below show which words pushed the model away from the label.</div>');
-                    } else {
-                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(0) + '%)';
-                    }
-                    bar.style.display = 'block';
-                }).catch(e => { hideXAISpinner(); toast('Prediction failed: ' + friendlyError(e.message), 'error'); });
-        }
-
-        function renderWordScores(container, wordScores, title, text) {
-            const maxScore = Math.max(...wordScores.map(w => Math.abs(w.importance)), 0.001);
-            // Inline highlighted text
-            let wordMap = {};
-            wordScores.forEach(w => { wordMap[w.word] = w.importance; });
-            const words = wordScores[0] && wordScores[0].index !== undefined
-                ? wordScores.sort((a,b) => a.index - b.index).map(w => w.word)
-                : text.split(' ');
-            let spans = words.map(word => {
-                const score = wordMap[word] || 0;
-                const intensity = Math.min(0.85, Math.max(0.15, Math.abs(score) / maxScore));
-                const color = score > 0 ? 'rgba(0,180,0,' + intensity.toFixed(2) + ')'
-                            : score < 0 ? 'rgba(220,0,0,' + intensity.toFixed(2) + ')'
-                            : 'transparent';
-                return '<span class="xai-word" style="background:' + color + ';" title="' + score.toFixed(4) + '">' + xaiEsc(word) + '</span>';
-            }).join(' ');
-
-            // Bar chart
-            const top15 = wordScores.sort((a,b) => Math.abs(b.importance) - Math.abs(a.importance)).slice(0, 15);
-            let bars = top15.map(w => {
-                const pct = Math.abs(w.importance) / maxScore * 100;
-                const clr = w.importance >= 0 ? '#2ecc71' : '#e74c3c';
-                return '<div style="display:flex; align-items:center; gap:6px; margin:2px 0;"><span style="width:70px; font-size:0.75rem; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + xaiEsc(w.word) + '">' + xaiEsc(w.word) + '</span><div style="flex:1; height:14px; background:#f0f0f0; border-radius:3px;"><div style="width:' + pct + '%; height:100%; background:' + clr + '; border-radius:3px;"></div></div><span style="font-size:0.7rem; width:50px;">' + w.importance.toFixed(3) + '</span></div>';
-            }).join('');
-
-            container.innerHTML = '<h4 style="margin:0 0 8px 0;">' + title + '</h4>'
-                + '<div style="font-size:0.85rem; line-height:2.2; padding:10px; border:1px solid #ddd; border-radius:5px; background:#fafafa; margin-bottom:8px;">' + spans + '</div>'
-                + '<div style="font-size:0.75rem; color:#666; margin-bottom:8px;"><span style="background:rgba(0,180,0,0.6); padding:2px 6px; border-radius:3px;">supports</span> <span style="background:rgba(220,0,0,0.6); padding:2px 6px; border-radius:3px; color:#fff;">opposes</span></div>'
-                + bars;
-        }
-
-        function runUC2Occlusion() {
-            var idx = parseInt(document.getElementById('uc2SampleIdx').value);
-            if (idx >= xaiSamples.length) return toast('No sample selected', 'warning');
-            if (!xaiTextRef) return toast('Dataset not exported yet. Please wait or reload the tab.', 'warning');
-
-            showXAISpinner('Computing occlusion importance...');
-            fetch('/api/xai/uc2/occlusion', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ text_ref: xaiTextRef, sample_index: idx })
-            })
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                hideXAISpinner();
-                if (data.error) {
-                    document.getElementById('uc2OcclusionResult').innerHTML = '<span style="color:red;">' + data.error + '</span>';
-                    return;
-                }
-                var res = data.result || {};
-                var text = xaiSamples[idx] ? xaiSamples[idx].text : '';
-                renderWordScores(document.getElementById('uc2OcclusionResult'), res.word_scores || [], 'Occlusion — ' + (res.target_class || ''), text);
-            })
-            .catch(function(e) { hideXAISpinner(); toast('Occlusion failed: ' + friendlyError(e.message), 'error'); });
-        }
-
-        function runUC2Lime() {
-            var idx = parseInt(document.getElementById('uc2SampleIdx').value);
-            if (idx >= xaiSamples.length) return toast('No sample selected', 'warning');
-            if (!xaiTextRef) return toast('Dataset not exported yet. Please wait or reload the tab.', 'warning');
-            var numF = parseInt(document.getElementById('uc2LimeFeatures').value);
-            var numS = parseInt(document.getElementById('uc2LimeSamples').value);
-
-            showXAISpinner('Computing LIME (may take 20s)...');
-            fetch('/api/xai/uc2/lime', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ text_ref: xaiTextRef, sample_index: idx, num_features: numF, num_samples: numS })
-            })
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                hideXAISpinner();
-                if (data.error) {
-                    document.getElementById('uc2LimeResult').innerHTML = '<span style="color:red;">' + data.error + '</span>';
-                    return;
-                }
-                var res = data.result || {};
-                var text = xaiSamples[idx] ? xaiSamples[idx].text : '';
-                renderWordScores(document.getElementById('uc2LimeResult'), res.word_scores || [], 'LIME — ' + (res.target_class || ''), text);
-            })
-            .catch(function(e) { hideXAISpinner(); toast('LIME failed: ' + friendlyError(e.message), 'error'); });
-        }
-
-        // ── UC3 ──
-        const UC3_BUCKET = 'uc3-telecom';
-        let uc3LastInstanceResult = null;
-
-        function uc3DatasetRef(dataset) {
-            return 'minio://' + UC3_BUCKET + '/datasets/' + dataset;
-        }
-        function uc3InstanceRef(dataset, instance) {
-            return 'minio://' + UC3_BUCKET + '/datasets/' + dataset + '/' + instance;
-        }
-
-        function loadUC3Instances() {
-            loadUC3Datasets();
-        }
-
-        function loadUC3Datasets() {
-            const sel = document.getElementById('uc3DatasetSelect');
-            if (!sel) return;
-            sel.innerHTML = '<option value="">Loading...</option>';
-            fetch('/api/xai/uc3/datasets')
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    const datasets = data.datasets || [];
-                    sel.innerHTML = '';
-                    if (!datasets.length) {
-                        sel.innerHTML = '<option value="">No datasets — seed uc3-telecom/datasets/…</option>';
-                        document.getElementById('uc3Meta').innerHTML = '<div class="xai-notice warning">' + xaiEsc(data.error ? friendlyError(data.error) : 'No telecom instances found in storage yet.') + '</div>';
-                        return;
-                    }
-                    datasets.forEach(function(id) {
-                        const opt = document.createElement('option');
-                        opt.value = id;
-                        opt.textContent = id;
-                        sel.appendChild(opt);
-                    });
-                    document.getElementById('uc3Meta').textContent = '';
-                    onUC3DatasetChange();
-                })
-                .catch(function(e) {
-                    sel.innerHTML = '<option value="">Failed to load</option>';
-                    document.getElementById('uc3Meta').textContent = friendlyError(e.message);
-                });
-        }
-
-        function onUC3DatasetChange() {
-            const dataset = document.getElementById('uc3DatasetSelect').value;
-            const sel = document.getElementById('uc3InstanceSelect');
-            if (!dataset) {
-                sel.innerHTML = '<option value="">-- select dataset first --</option>';
-                return;
-            }
-            sel.innerHTML = '<option value="">Loading...</option>';
-            fetch('/api/xai/uc3/datasets/' + encodeURIComponent(dataset) + '/instances')
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    const instances = data.instances || [];
-                    sel.innerHTML = '';
-                    if (!instances.length) {
-                        sel.innerHTML = '<option value="">No instances in this dataset</option>';
-                        return;
-                    }
-                    instances.forEach(function(id) {
-                        const opt = document.createElement('option');
-                        opt.value = id;
-                        opt.textContent = id;
-                        sel.appendChild(opt);
-                    });
-                })
-                .catch(function(e) {
-                    sel.innerHTML = '<option value="">Failed</option>';
-                    document.getElementById('uc3Meta').textContent = friendlyError(e.message);
-                });
-        }
-
-        function showUC3PlotCard(box, title, ref) {
-            const card = document.createElement('div');
-            card.style.cssText = 'border:1px solid #eee; border-radius:8px; padding:8px; background:#fafafa; min-height:160px;';
-            card.innerHTML = '<h4 style="margin:0 0 8px 0; font-size:0.9rem;">' + title + '</h4><div class="uc3-img">Loading…</div>';
-            box.appendChild(card);
-            const imgHost = card.querySelector('.uc3-img');
-            fetch('/api/xai/uc3/plot?ref=' + encodeURIComponent(ref))
-                .then(function(r) { return r.json(); })
-                .then(function(j) {
-                    if (j.error) {
-                        imgHost.innerHTML = '<span style="color:#c0392b; font-size:0.8rem;">' + j.error + '</span>';
-                        return;
-                    }
-                    imgHost.innerHTML = '<img src="data:image/png;base64,' + j.image + '" style="max-width:100%; border-radius:6px;" />';
-                })
-                .catch(function(e) {
-                    imgHost.innerHTML = '<span style="color:#c0392b;">' + e.message + '</span>';
-                });
-        }
-
-        function setUC3Metrics(items) {
-            const el = document.getElementById('uc3Metrics');
-            el.style.display = 'grid';
-            el.innerHTML = items.map(function(it) {
-                return '<div style="background:#f8f9fa; border-radius:8px; padding:10px; text-align:center;">'
-                    + '<div style="font-size:0.7rem; color:#888;">' + it.label + '</div>'
-                    + '<div style="font-size:1.1rem; font-weight:700; color:#2E75B6;">' + it.value + '</div></div>';
-            }).join('');
-        }
-
-        function renderUC3TextBlocks(textObj) {
-            const host = document.getElementById('uc3Text');
-            if (!textObj || typeof textObj !== 'object') {
-                host.innerHTML = '';
-                return;
-            }
-            host.innerHTML = Object.keys(textObj).map(function(k) {
-                return '<details style="margin-bottom:8px;"><summary style="cursor:pointer; font-weight:600;">' + k + '</summary>'
-                    + '<pre style="white-space:pre-wrap; background:#f8f9fa; padding:10px; border-radius:6px; font-size:0.8rem;">'
-                    + String(textObj[k] || '') + '</pre></details>';
-            }).join('');
-        }
-
-        function fillUC3UeSelect() {
-            if (!uc3LastInstanceResult || !uc3LastInstanceResult.summary) return;
-            const ues = uc3LastInstanceResult.summary.ues || [];
-            const filter = document.getElementById('uc3UeFilter').value || 'All';
-            const groups = {
-                'All': ues,
-                'Served': ues.filter(function(u) { return u.served; }),
-                'Unserved': ues.filter(function(u) { return !u.served; }),
-                'Not on nearest': ues.filter(function(u) { return u.served && !u.is_nearest; }),
-                'Critical': ues.filter(function(u) { return u.served && u.fragility_level === 'CRITICAL'; }),
-            };
-            const list = groups[filter] || ues;
-            const sel = document.getElementById('uc3UeSelect');
-            sel.innerHTML = '';
-            list.forEach(function(u) {
-                const opt = document.createElement('option');
-                opt.value = u.ue_id;
-                opt.textContent = u.served
-                    ? ('UE ' + u.ue_id + ' — S' + u.server + ' · ' + u.fragility_level)
-                    : ('UE ' + u.ue_id + ' — unserved · ' + (u.reason || ''));
-                sel.appendChild(opt);
-            });
-        }
-
-        function setupUC3UePicker(result) {
-            uc3LastInstanceResult = result;
-            const section = document.getElementById('uc3UeSection');
-            section.style.display = 'block';
-            const filter = document.getElementById('uc3UeFilter');
-            filter.innerHTML = ['All','Served','Unserved','Not on nearest','Critical']
-                .map(function(g) { return '<option value="' + g + '">' + g + '</option>'; }).join('');
-            fillUC3UeSelect();
-        }
-
-        function runUC3Global() {
-            const dataset = document.getElementById('uc3DatasetSelect').value;
-            if (!dataset) return toast('Select a dataset first.', 'warning');
-            document.getElementById('uc3UeSection').style.display = 'none';
-            showXAISpinner('Analysing every instance of the dataset…');
-            fetch('/api/xai/uc3/global', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ dataset_ref: uc3DatasetRef(dataset) })
-            })
-            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
-            .then(function(res) {
-                hideXAISpinner();
-                if (!res.ok || res.body.error) {
-                    document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
-                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
-                    return;
-                }
-                const result = res.body.result || {};
-                const n = result.nearest_stat && result.nearest_stat.average || {};
-                const g = result.greedy_stat && result.greedy_stat.average || {};
-                setUC3Metrics([
-                    { label: 'Instances', value: result.n_instances },
-                    { label: 'UEs served (avg)', value: (n.pct_served != null ? n.pct_served.toFixed(1) : '-') + '%' },
-                    { label: 'On nearest (avg)', value: (n.pct_nearest != null ? n.pct_nearest.toFixed(1) : '-') + '%' },
-                    { label: 'Critical (avg)', value: (n.pct_critical != null ? n.pct_critical.toFixed(1) : '-') + '%' },
-                    { label: 'Greedy match (avg)', value: (g.pct_matching != null ? g.pct_matching.toFixed(1) : '-') + '%' },
-                ]);
-                const box = document.getElementById('uc3Results');
-                box.innerHTML = '';
-                const plots = (result.plots) || {};
-                if (plots.nearest_stat) showUC3PlotCard(box, 'Nearest-stat', plots.nearest_stat);
-                if (plots.greedy_stat) showUC3PlotCard(box, 'Greedy-stat', plots.greedy_stat);
-                renderUC3TextBlocks(result.text);
-                document.getElementById('uc3Meta').textContent = res.body.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
-            })
-            .catch(function(e) { hideXAISpinner(); toast('UC3 global failed: ' + friendlyError(e.message), 'error'); });
-        }
-
-        function runUC3Instance() {
-            const dataset = document.getElementById('uc3DatasetSelect').value;
-            const instance = document.getElementById('uc3InstanceSelect').value;
-            if (!dataset || !instance) return toast('Select a dataset and instance.', 'warning');
-            showXAISpinner('Analysing instance…');
-            fetch('/api/xai/uc3/instance', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ instance_ref: uc3InstanceRef(dataset, instance) })
-            })
-            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
-            .then(function(res) {
-                hideXAISpinner();
-                if (!res.ok || res.body.error) {
-                    document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
-                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
-                    return;
-                }
-                const result = res.body.result || {};
-                const summary = result.summary || {};
-                const solution = (result.overview && result.overview.solution) || {};
-                const nServers = (result.overview && result.overview.input && result.overview.input.n_servers) || '?';
-                const nearest = result.nearest_stat || {};
-                const greedy = result.greedy_stat || {};
-                setUC3Metrics([
-                    { label: 'UEs served', value: (summary.n_served || 0) + ' / ' + (summary.n_ues || 0) },
-                    { label: 'Active servers', value: (solution.n_active_servers || 0) + ' / ' + nServers },
-                    { label: 'On nearest', value: (nearest.pct_nearest != null ? nearest.pct_nearest.toFixed(1) : '-') + '%' },
-                    { label: 'Critical', value: (nearest.pct_critical != null ? nearest.pct_critical.toFixed(1) : '-') + '%' },
-                    { label: 'Greedy match', value: (greedy.pct_matching != null ? greedy.pct_matching.toFixed(1) : '-') + '%' },
-                ]);
-                const box = document.getElementById('uc3Results');
-                box.innerHTML = '';
-                const plots = result.plots || {};
-                if (plots.solution) showUC3PlotCard(box, 'Solution', plots.solution);
-                if (plots.input) showUC3PlotCard(box, 'Problem input', plots.input);
-                renderUC3TextBlocks(result.text);
-                document.getElementById('uc3Meta').textContent = res.body.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
-                setupUC3UePicker(result);
-            })
-            .catch(function(e) { hideXAISpinner(); toast('UC3 instance failed: ' + friendlyError(e.message), 'error'); });
-        }
-
-        function runUC3Ue() {
-            const dataset = document.getElementById('uc3DatasetSelect').value;
-            const instance = document.getElementById('uc3InstanceSelect').value;
-            const ueId = parseInt(document.getElementById('uc3UeSelect').value, 10);
-            if (!dataset || !instance || isNaN(ueId)) return toast('Select dataset, instance and UE.', 'warning');
-            showXAISpinner('Explaining UE ' + ueId + '…');
-            fetch('/api/xai/uc3/ue', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ instance_ref: uc3InstanceRef(dataset, instance), ue_id: ueId })
-            })
-            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
-            .then(function(res) {
-                hideXAISpinner();
-                const host = document.getElementById('uc3UeResult');
-                if (!res.ok || res.body.error) {
-                    host.innerHTML = '<div style="color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
-                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
-                    return;
-                }
-                const result = res.body.result || {};
-                const text = result.text || {};
-                if (result.served) {
-                    const a = result.assignment || {};
-                    const f = result.fragility || {};
-                    host.innerHTML = '<div style="padding:12px;background:#f8f9fa;border-radius:8px;">'
-                        + '<div style="font-weight:700;margin-bottom:8px;">UE ' + result.ue_id + ' → S' + a.assigned_server
-                        + ' · fragility <span style="color:#c0392b;">' + (f.fragility_level || '') + '</span></div>'
-                        + '<h5>Why this server?</h5><pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.assignment || '') + '</pre>'
-                        + '<h5>How fragile?</h5><pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.fragility || '') + '</pre>'
-                        + '</div>';
-                } else {
-                    host.innerHTML = '<div style="padding:12px;background:#fdecea;border-radius:8px;">'
-                        + '<div style="font-weight:700;margin-bottom:8px;">UE ' + result.ue_id + ' — unserved</div>'
-                        + '<pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.rejection || '') + '</pre></div>';
-                }
-            })
-            .catch(function(e) { hideXAISpinner(); toast('UC3 UE failed: ' + friendlyError(e.message), 'error'); });
-        }
-        </script>
+        <script src="{{ url_for('static', filename='js/per-sample.js') }}?v={{ static_v }}"></script>
 
         
         <!-- Floating Chat Widget -->
-        <button class="chat-fab" id="chatFab" onclick="toggleChat()" title="AI Assistant">
-            💬
+        <button class="chat-fab" id="chatFab" onclick="toggleChat()" title="Ask the assistant" aria-label="Open the assistant">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             <span class="unread-dot" id="chatUnread"></span>
         </button>
         
         <div class="chat-panel" id="chatPanel">
             <div class="chat-header">
                 <div>
-                    <h3>EXTRA-BRAIN AI Assistant</h3>
-                    <p>Ask about your data & analysis</p>
+                    <h3>Assistant</h3>
+                    <p>Ask about your data and charts</p>
                 </div>
-                <button class="chat-close-btn" onclick="toggleChat()">✕</button>
+                <button class="chat-close-btn" onclick="toggleChat()" aria-label="Close the assistant"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>
             <div class="chat-messages" id="chatMessages"></div>
             <div class="typing-indicator" id="typingIndicator">
@@ -2681,11 +394,11 @@
             </div>
             <div class="chat-input-container">
                 <div class="chat-input">
-                    <input type="text" id="chatInput" placeholder="Ask about your data..." onkeypress="handleChatKeyPress(event)">
+                    <input type="text" id="chatInput" placeholder="Ask a question…" aria-label="Question for the assistant" onkeypress="handleChatKeyPress(event)">
                     <button onclick="sendChatMessage()">Send</button>
                 </div>
                 <div class="suggested-questions" id="suggestedQueries">
-                    <h4>Quick questions</h4>
+                    <h4>Suggestions</h4>
                     <div id="exampleQueriesList">
                         <button class="question-btn" onclick="askQuestion('What insights can you provide about my data?')">What insights can you provide?</button>
                         <button class="question-btn" onclick="askQuestion('Explain the sentiment distribution in my dataset')">Explain sentiment distribution</button>
@@ -2696,391 +409,6 @@
         </div>
     </div>
 
-    <script>
-        const currentUsername = '{{ username|default("admin") }}';
-        document.addEventListener('DOMContentLoaded', function() {
-            const usernameElement = document.getElementById('username');
-            const userAvatar = document.getElementById('userAvatar');
-            if (usernameElement) usernameElement.textContent = currentUsername;
-            if (userAvatar) userAvatar.textContent = currentUsername.charAt(0).toUpperCase();
-            // Phones: start with upload / data-type collapsed so the results are visible first
-            if (window.matchMedia('(max-width: 768px)').matches) {
-                document.querySelectorAll('.sidebar-section').forEach((sec, i) => {
-                    if (i < 2) sec.classList.add('collapsed');
-                });
-            }
-            offerLastDataset();
-        });
-        
-        let uploadedData = null;
-        
-        function setupFileUpload(inputId, uploadAreaId, statusId, endpoint) {
-            const input = document.getElementById(inputId);
-            const area = document.getElementById(uploadAreaId);
-            const status = document.getElementById(statusId);
-            input.addEventListener('change', (e) => { if (e.target.files[0]) uploadFile(e.target.files[0], endpoint, status); });
-            area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('dragover'); });
-            area.addEventListener('dragleave', () => area.classList.remove('dragover'));
-            area.addEventListener('drop', (e) => {
-                e.preventDefault();
-                area.classList.remove('dragover');
-                if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; uploadFile(e.dataTransfer.files[0], endpoint, status); }
-            });
-            area.addEventListener('click', () => input.click());
-        }
-        
-        function uploadImageFolder(files, zipFile, statusElement) {
-            const formData = new FormData();
-            if (zipFile) {
-                formData.append('zip_file', zipFile);
-            } else if (files && files.length) {
-                const paths = [];
-                for (let i = 0; i < files.length; i++) {
-                    formData.append('files', files[i], files[i].webkitRelativePath || files[i].name);
-                    paths.push(files[i].webkitRelativePath || files[i].name);
-                }
-                formData.append('paths', paths.join('\n'));
-            } else {
-                statusElement.innerHTML = '<div class="status error">No folder files selected</div>';
-                return;
-            }
-            statusElement.innerHTML = '<div class="status loading"><span class="loading-text">Processing...</span> Uploading image folder...</div>';
-            fetch('/api/upload-image-dataset', { method: 'POST', body: formData })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.error) statusElement.innerHTML = `<div class="status error">${data.error}</div>`;
-                    else {
-                        statusElement.innerHTML = `<div class="status success">${data.message}</div>`;
-                        if (data.data_summary) {
-                            const ds = data.data_summary;
-                            if (ds.shape && Array.isArray(ds.shape) && ds.shape.length >= 2)
-                                document.getElementById('dataShape').textContent = `${ds.shape[0].toLocaleString()} × ${ds.shape[1]}`;
-                            if (ds.columns && Array.isArray(ds.columns)) document.getElementById('totalColumns').textContent = ds.columns.length;
-                            document.getElementById('summaryStats').style.display = 'block';
-                            updateUIForDataType(ds.data_type || 'image');
-                            loadDataStatistics();
-                        }
-                        uploadedData = data;
-                        refreshDatasets();
-                    }
-                })
-                .catch(err => statusElement.innerHTML = `<div class="status error">Upload failed: ${err.message}</div>`);
-        }
-
-        function uploadFile(file, endpoint, statusElement) {
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('data_type', getSelectedDataType());
-            statusElement.innerHTML = '<div class="status loading"><span class="loading-text">Processing...</span> Uploading and processing...</div>';
-            fetch(endpoint, { method: 'POST', body: formData })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.error) statusElement.innerHTML = `<div class="status error">${data.error}</div>`;
-                    else {
-                        statusElement.innerHTML = `<div class="status success">${data.message}</div>`;
-                        if (data.data_summary) {
-                            const ds = data.data_summary;
-                            if (ds.shape && Array.isArray(ds.shape) && ds.shape.length >= 2)
-                                document.getElementById('dataShape').textContent = `${ds.shape[0].toLocaleString()} × ${ds.shape[1]}`;
-                            if (ds.columns && Array.isArray(ds.columns)) document.getElementById('totalColumns').textContent = ds.columns.length;
-                            if (ds.numeric_columns) { document.getElementById('numericColumns').textContent = ds.numeric_columns.length; document.getElementById('numericColumnsCard').style.display = 'block'; }
-                            if (ds.categorical_columns) { document.getElementById('categoricalColumns').textContent = ds.categorical_columns.length; document.getElementById('categoricalColumnsCard').style.display = 'block'; }
-                            if (ds.missing_values) {
-                                const total = Object.values(ds.missing_values).reduce((s,v) => s + (parseInt(v)||0), 0);
-                                document.getElementById('missingValues').textContent = total.toLocaleString();
-                                document.getElementById('missingValuesCard').style.display = 'block';
-                            }
-                            document.getElementById('summaryStats').style.display = 'block';
-                            updateUIForDataType(ds.data_type || 'tabular');
-                            loadDataStatistics();
-                        }
-                        uploadedData = data;
-                    }
-                })
-                .catch(err => statusElement.innerHTML = `<div class="status error">Upload failed: ${err.message}</div>`);
-        }
-        
-        function getSelectedDataType() {
-            return document.getElementById('dataTypeImage')?.checked ? 'image' : 'text';
-        }
-        
-        function loadDataStatistics() {
-            const container = document.getElementById('resultsContainer');
-            container.innerHTML = '<div style="text-align: center; padding: 20px;"><span class="loading-text">Processing...</span> Loading data statistics...</div>';
-            fetch('/api/data-statistics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: 'admin' }) })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.error) container.innerHTML = `<div style="text-align: center; padding: 20px; color: #dc2626;">Error: ${data.error}</div>`;
-                    else { if (data.data_type) updateUIForDataType(data.data_type); displayDataStatistics(data); }
-                })
-                .catch(err => container.innerHTML = `<div style="text-align: center; padding: 20px; color: #dc2626;">Error: ${err.message}</div>`);
-        }
-        
-        function displayDataStatistics(data) {
-            const container = document.getElementById('resultsContainer');
-            container.innerHTML = '';
-            updateSummaryStats(data);
-            const vizTitles = { overview: 'Data Overview', sentiment_distribution: 'Sentiment Distribution', per_asset_sentiment: 'Per Asset Sentiment', keyword_insights: 'Keyword Insights', word_sentiment_associations: 'Word Sentiment Associations', asset_distribution: 'Asset Distribution', data_quality: 'Data Quality - Text Length Distribution', image_classification: 'Image Classification Distribution', image_grid: 'Sample Images by Class', image_overview: 'Image Data Overview', image_statistics: 'Image Statistics', embedding_visualization: 'Image Embedding Visualization', class_separability: 'Class Separability Analysis', class_similarity_matrix: 'Inter-Class Similarity Matrix (ResNet18)', nearest_neighbors: 'Nearest Neighbors Analysis (ResNet18)', duplicate_detection: 'Duplicate Detection', anomaly_detection: 'Anomaly Detection', dataset_overview: 'Dataset Overview', train_test_distribution: 'Train / Valid / Test Split', objects_per_image: 'Objects per Image' };
-            if (data.images && data.images.length > 0) {
-                data.images.forEach((item, i) => {
-                    if (item.type === 'overview') return;
-                    const slug = String(item.title || item.type || '');
-                    const title = vizTitles[item.type] || (slug && !/^[a-z0-9_]+$/.test(slug) ? slug : '')
-                        || slug.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) || `Visualization ${i+1}`;
-                    const takeaway = (item.summary || '').trim();
-                    let imgSrc = item.plot_id ? `/api/plot-image/${item.plot_id}` : (item.image ? `data:image/png;base64,${item.image}` : '');
-                    const card = document.createElement('div');
-                    card.className = 'result-card';
-                    const safeTitle = xaiEsc(title);
-                    const body = `<h4><div class="card-icon">📊</div>${safeTitle}</h4>`
-                        + (takeaway ? `<p class="plot-takeaway">${xaiEsc(takeaway)}</p>` : `<p class="plot-takeaway" style="color:#6b7280;">Click the chart to view it full size.</p>`);
-                    if (imgSrc) {
-                        card.innerHTML = `<img src="${imgSrc}" alt="${safeTitle}" title="Click to enlarge" role="button" tabindex="0" style="cursor: zoom-in;">` + body;
-                        const img = card.querySelector('img');
-                        const open = () => openImageModal(imgSrc, safeTitle);
-                        img.onclick = open;
-                        img.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
-                    }
-                    else card.innerHTML = body + `<p class="plot-takeaway" style="color:#b91c1c;">Chart image unavailable.</p>`;
-                    container.appendChild(card);
-                });
-            } else container.innerHTML = '<div style="text-align: center; padding: 20px; color: #44546A;">No statistics visualizations found.</div>';
-        }
-        
-        function updateSummaryStats(data) {
-            document.getElementById('summaryStats').style.display = 'block';
-            document.getElementById('totalViz').textContent = data.images ? data.images.length : 0;
-            if (data.data_shape) {
-                const shp = Array.isArray(data.data_shape) ? data.data_shape : String(data.data_shape).split(/[,x×]/).map(s => s.trim());
-                document.getElementById('dataShape').textContent = shp.length >= 2
-                    ? Number(shp[0]).toLocaleString() + ' × ' + shp[1] : String(data.data_shape);
-            }
-            if (data.columns_count) document.getElementById('totalColumns').textContent = data.columns_count;
-            if (data.overview_stats) {
-                const s = data.overview_stats;
-                if (s.memory_usage_mb !== undefined) document.getElementById('memoryUsage').textContent = s.memory_usage_mb + ' MB';
-                if (s.avg_text_length !== undefined) { document.getElementById('avgTextLength').textContent = s.avg_text_length; document.getElementById('avgTextLengthCard').style.display = 'block'; }
-                if (s.sentiment_avg !== undefined) { document.getElementById('sentimentAvg').textContent = s.sentiment_avg.toFixed(3); document.getElementById('sentimentAvgCard').style.display = 'block'; }
-                if (s.unique_assets !== undefined) { document.getElementById('uniqueAssets').textContent = s.unique_assets; document.getElementById('uniqueAssetsCard').style.display = 'block'; }
-            }
-            if (uploadedData?.data_summary) {
-                const ds = uploadedData.data_summary;
-                if (ds.columns) document.getElementById('totalColumns').textContent = ds.columns.length;
-                if (ds.numeric_columns) { document.getElementById('numericColumns').textContent = ds.numeric_columns.length; document.getElementById('numericColumnsCard').style.display = 'block'; }
-                if (ds.categorical_columns) { document.getElementById('categoricalColumns').textContent = ds.categorical_columns.length; document.getElementById('categoricalColumnsCard').style.display = 'block'; }
-                if (ds.missing_values) { const t = Object.values(ds.missing_values).reduce((a,v)=>a+(parseInt(v)||0),0); document.getElementById('missingValues').textContent = t.toLocaleString(); document.getElementById('missingValuesCard').style.display = 'block'; }
-            }
-            if (data.data_type) updateUIForDataType(data.data_type);
-        }
-        
-        function updateUIForDataType(dataType) {
-            const ss = document.getElementById('summaryStats'), badge = document.getElementById('dataTypeBadge'), ind = document.getElementById('dataTypeIndicator'), desc = document.getElementById('contentDescription');
-            ss.classList.remove('data-type-text', 'data-type-image', 'data-type-timeseries', 'data-type-tabular');
-            const styles = { image: { bg: 'linear-gradient(135deg, #2F5496 0%, #2F5496 100%)', badge: '📸 IMAGE DATA', ind: '📸 IMAGE DATA ANALYSIS', desc: 'View and analyze your image dataset' },
-                text: { bg: 'linear-gradient(135deg, #2F5496 0%, #2F5496 100%)', badge: '📝 TEXT DATA', ind: '📝 TEXT/SENTIMENT ANALYSIS', desc: 'View and analyze your text/sentiment data' },
-                sentiment: { bg: 'linear-gradient(135deg, #2F5496 0%, #2F5496 100%)', badge: '📝 TEXT DATA', ind: '📝 TEXT/SENTIMENT ANALYSIS', desc: 'View and analyze your text/sentiment data' },
-                timeseries: { bg: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)', badge: '📈 TIME SERIES DATA', ind: '📈 TIME SERIES ANALYSIS', desc: 'View and analyze your time series data' },
-                tabular: { bg: 'linear-gradient(135deg, #2F5496 0%, #2F5496 100%)', badge: '📊 TABULAR DATA', ind: '📊 TABULAR DATA ANALYSIS', desc: 'View and analyze your explainable AI results' } };
-            const st = styles[dataType] || styles.tabular;
-            ss.classList.add('data-type-' + (dataType === 'image' ? 'image' : dataType === 'timeseries' ? 'timeseries' : 'tabular'));
-            ss.style.background = st.bg;
-            badge.innerHTML = '<span style="color: white;">' + st.badge + '</span>';
-            ind.innerHTML = '<span style="color: #2F5496;">' + st.ind + '</span>';
-            ind.style.display = 'block';
-            desc.textContent = st.desc;
-        }
-        
-        function openImageModal(imageSrc, title) {
-            const opener = document.activeElement;
-            const modal = document.createElement('div');
-            modal.setAttribute('role', 'dialog');
-            modal.setAttribute('aria-modal', 'true');
-            modal.setAttribute('aria-label', title);
-            modal.style.cssText = 'position: fixed; inset: 0; background: rgba(15,23,42,0.8); display: flex; justify-content: center; align-items: center; z-index: 10000; padding: 16px;';
-            modal.innerHTML = '<div style="position:relative; background:white; padding:20px; border-radius:10px; max-width:min(1100px, 100%); max-height:92vh; overflow:auto;">'
-                + '<button type="button" aria-label="Close" style="position:absolute; top:10px; right:12px; border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; font-size:1.1rem; cursor:pointer;">×</button>'
-                + '<h3 style="margin:0 40px 14px 0;">' + title + '</h3>'
-                + '<img src="' + imageSrc + '" style="max-width:100%; height:auto; display:block;" alt="' + title + '"></div>';
-            const close = () => {
-                document.removeEventListener('keydown', onKey);
-                modal.remove();
-                if (opener && opener.focus) opener.focus();
-            };
-            const onKey = e => { if (e.key === 'Escape') close(); };
-            modal.addEventListener('click', e => { if (e.target === modal) close(); });
-            modal.querySelector('button').onclick = close;
-            document.addEventListener('keydown', onKey);
-            document.body.appendChild(modal);
-            modal.querySelector('button').focus();
-        }
-        
-        function sendChatMessage() {
-            const input = document.getElementById('chatInput');
-            const msg = input.value.trim();
-            if (msg) {
-                addMessage(msg, 'user');
-                input.value = '';
-                document.getElementById('typingIndicator').classList.add('show');
-                scrollToBottom();
-                fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: msg }) })
-                    .then(r => r.json())
-                    .then(d => { document.getElementById('typingIndicator').classList.remove('show');
-                        if (d.error) addMessage('⚠️ ' + friendlyError(d.error) + ' The first question after a restart can be slower; please try again.', 'bot', true);
-                        else addMessage(d.answer, 'bot'); })
-                    .catch(e => { document.getElementById('typingIndicator').classList.remove('show'); addMessage('⚠️ ' + friendlyError(e.message), 'bot', true); });
-            }
-        }
-        
-        function askQuestion(q) { document.getElementById('chatInput').value = q; sendChatMessage(); }
-        function handleChatKeyPress(e) { if (e.key === 'Enter') sendChatMessage(); }
-        
-        /** Safe, minimal Markdown for chat answers: escape first, then headings, bold, bullets. */
-        function renderChatMarkdown(text) {
-            const lines = xaiEsc(text || '').split('\n');
-            let html = '', inList = false;
-            const inline = s => s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
-            lines.forEach(raw => {
-                const line = raw.trim();
-                const bullet = line.match(/^[-*•]\s+(.*)$/) || line.match(/^\d+[.)]\s+(.*)$/);
-                if (bullet) {
-                    if (!inList) { html += '<ul style="margin:4px 0 4px 18px; padding:0;">'; inList = true; }
-                    html += '<li>' + inline(bullet[1]) + '</li>';
-                    return;
-                }
-                if (inList) { html += '</ul>'; inList = false; }
-                if (!line) { html += '<div style="height:6px;"></div>'; return; }
-                const h = line.match(/^#{1,6}\s+(.*)$/);
-                html += h ? '<div style="font-weight:600; margin-top:4px;">' + inline(h[1]) + '</div>' : '<div>' + inline(line) + '</div>';
-            });
-            if (inList) html += '</ul>';
-            return html;
-        }
-
-        function addMessage(text, sender, isError) {
-            const container = document.getElementById('chatMessages');
-            const htmlText = sender === 'bot' && !isError ? renderChatMarkdown(text) : xaiEsc(text).replace(/\n/g, '<br>');
-            const av = sender === 'user' ? currentUsername.charAt(0).toUpperCase() : 'AI';
-            const tm = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const w = document.createElement('div');
-            w.className = `message-wrapper ${sender}`;
-            w.innerHTML = `<div class="message-avatar">${av}</div><div class="message ${sender}"><div>${htmlText}</div><div class="message-time">${tm}</div></div>`;
-            container.appendChild(w);
-            scrollToBottom();
-            if (sender === 'bot' && !document.getElementById('chatPanel').classList.contains('open'))
-                document.getElementById('chatUnread').style.display = 'block';
-        }
-        
-        function toggleChat() {
-            const panel = document.getElementById('chatPanel');
-            const unread = document.getElementById('chatUnread');
-            panel.classList.toggle('open');
-            if (panel.classList.contains('open')) { unread.style.display = 'none'; document.getElementById('chatInput').focus(); }
-        }
-        
-        function stripMarkdown(text) {
-            if (!text) return text;
-            text = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/__(.*?)__/g, '$1');
-            text = text.replace(/(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)/g, '$1');
-            text = text.replace(/^#{1,6}\s+/gm, '');
-            text = text.replace(/```[\s\S]*?```/g, m => m.replace(/```\w*\n?/g, '').trim());
-            text = text.replace(/`([^`]+)`/g, '$1');
-            text = text.replace(/^[\*\-]\s+/gm, '- ');
-            text = text.replace(/^---+$/gm, '');
-            return text.replace(/\n{3,}/g, '\n\n').trim();
-        }
-        
-        function scrollToBottom() { document.getElementById('chatMessages').scrollTop = document.getElementById('chatMessages').scrollHeight; }
-        
-        function refreshDatasets() {
-            const list = document.getElementById('datasetList');
-            list.innerHTML = '<div style="text-align: center; padding: 16px; color: #44546A; font-size: 0.85rem;">Loading...</div>';
-            fetch('/api/datasets').then(r => r.json()).then(data => {
-                const ds = data.datasets || [];
-                if (ds.length === 0) { list.innerHTML = '<div style="text-align: center; padding: 16px; color: #44546A; font-size: 0.85rem;">No datasets found. Upload one above.</div>'; return; }
-                list.innerHTML = '';
-                ds.forEach(d => {
-                    const el = document.createElement('div');
-                    el.className = 'dataset-item';
-                    const dsType = d.dataset_type || 'file';
-                    el.onclick = (e) => { selectDataset(d.filename, d.source, dsType); document.querySelectorAll('.dataset-item').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); };
-                    const typeBadge = dsType === 'folder' ? ' 📁' : '';
-                    el.innerHTML = '<div class="ds-name" title="' + d.filename + '">' + d.filename + typeBadge + '</div><div class="ds-meta">' + (d.size ? Math.round(d.size/1024) : '?') + ' KB</div>';
-                    list.appendChild(el);
-                });
-            }).catch(() => { list.innerHTML = '<div style="text-align: center; padding: 16px; color: #dc2626; font-size: 0.85rem;">Failed to load datasets</div>'; });
-        }
-        
-        function selectDataset(filename, source, datasetType) {
-            const status = document.getElementById('datasetSelectStatus');
-            const inferredType = datasetType || 'file';
-            const dataType = inferredType === 'folder' ? 'image' : getSelectedDataType();
-            status.innerHTML = '<div class="status loading">Loading ' + filename + '...</div>';
-            fetch('/api/select-dataset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename, source, data_type: dataType, dataset_type: inferredType }) })
-                .then(r => r.json())
-                .then(data => {
-                    if (data.error) status.innerHTML = '<div class="status error">' + data.error + '</div>';
-                    else {
-                        status.innerHTML = '<div class="status success">' + data.message + '</div>';
-                        if (data.data_summary) {
-                            const ds = data.data_summary;
-                            if (ds.shape && Array.isArray(ds.shape) && ds.shape.length >= 2) document.getElementById('dataShape').textContent = ds.shape[0].toLocaleString() + ' × ' + ds.shape[1];
-                            if (ds.columns) document.getElementById('totalColumns').textContent = ds.columns.length;
-                            document.getElementById('summaryStats').style.display = 'block';
-                            updateUIForDataType(ds.data_type || (inferredType === 'folder' ? 'image' : 'tabular'));
-                        }
-                        uploadedData = data;
-                        rememberDataset({ filename, source, datasetType: inferredType });
-                        loadDataStatistics();
-                    }
-                })
-                .catch(err => status.innerHTML = '<div class="status error">Failed: ' + xaiEsc(friendlyError(err.message)) + '</div>');
-        }
-
-        // ── Remember the last dataset per user (browser only), offer to continue ──
-        function lastDatasetKey() { return 'xai.lastDataset.' + currentUsername; }
-
-        function rememberDataset(info) {
-            try { localStorage.setItem(lastDatasetKey(), JSON.stringify(Object.assign({ at: Date.now() }, info))); } catch (e) {}
-        }
-
-        function offerLastDataset() {
-            let info = null;
-            try { info = JSON.parse(localStorage.getItem(lastDatasetKey()) || 'null'); } catch (e) {}
-            if (!info || !info.filename || uploadedData) return;
-            const host = document.getElementById('resultsContainer');
-            if (!host) return;
-            const when = info.at ? new Date(info.at).toLocaleString() : '';
-            const bar = document.createElement('div');
-            bar.id = 'resumeDatasetBar';
-            bar.className = 'xai-notice info';
-            bar.style.cssText += 'display:flex; align-items:center; gap:12px; flex-wrap:wrap; grid-column:1 / -1;';
-            bar.innerHTML = '<span>Continue where you left off with <strong>' + xaiEsc(info.filename) + '</strong>'
-                + (when ? ' <span style="color:#6b7280;">(' + xaiEsc(when) + ')</span>' : '') + '?</span>'
-                + '<button type="button" class="action-btn" style="width:auto; margin:0; padding:6px 14px; font-size:0.8rem;">Load it</button>'
-                + '<button type="button" class="action-btn btn-secondary-xai" style="width:auto; margin:0; padding:6px 14px; font-size:0.8rem;">Dismiss</button>';
-            const [load, dismiss] = bar.querySelectorAll('button');
-            load.onclick = () => { bar.remove(); selectDataset(info.filename, info.source, info.datasetType); };
-            dismiss.onclick = () => bar.remove();
-            host.prepend(bar);
-        }
-        
-        function toggleSection(el) { el.closest('.sidebar-section').classList.toggle('collapsed'); }
-        
-        setupFileUpload('dataFile', 'dataUploadArea', 'dataStatus', '/api/upload-data');
-        document.getElementById('imageFolderFiles').addEventListener('change', (e) => {
-            if (e.target.files && e.target.files.length) {
-                uploadImageFolder(e.target.files, null, document.getElementById('dataStatus'));
-                e.target.value = '';
-            }
-        });
-        document.getElementById('imageFolderZip').addEventListener('change', (e) => {
-            if (e.target.files && e.target.files[0]) {
-                uploadImageFolder(null, e.target.files[0], document.getElementById('dataStatus'));
-                e.target.value = '';
-            }
-        });
-        addMessage('Hello! I am your AI assistant. Ask me questions about your data analysis and visualizations.', 'bot');
-        setTimeout(refreshDatasets, 500);
-    </script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}?v={{ static_v }}"></script>
 </body>
 </html>

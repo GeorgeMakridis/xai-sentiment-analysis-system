@@ -148,7 +148,23 @@ class IntrinsicProxyTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         html = r.get_data(as_text=True)
         self.assertIn('id="panelBCPNN"', html)
-        self.assertIn("function bxInit()", html)
+        self.assertIn("js/per-sample.js?v=", html)
+        js = self.client().get("/static/js/per-sample.js")
+        self.assertEqual(js.status_code, 200)
+        self.assertIn("function bxInit()", js.get_data(as_text=True))
+        js.close()
+
+    def test_listed_file_with_leading_underscore_resolves(self):
+        import app as dashboard_app
+        name = "_test_underscore.csv"
+        path = os.path.join(dashboard_app.UPLOAD_FOLDER, name)
+        with open(path, "w") as fh:
+            fh.write("text\nhello\n")
+        try:
+            self.assertEqual(dashboard_app._resolve_dataset_path(name), path)
+            self.assertNotIn("..", dashboard_app._resolve_dataset_path("../etc/passwd"))
+        finally:
+            os.remove(path)
 
 
 if __name__ == "__main__":

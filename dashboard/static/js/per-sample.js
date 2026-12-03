@@ -1,0 +1,1024 @@
+/* EXTRA-BRAIN XAI dashboard: per-sample.js (moved out of index.html) */
+        // ═══════════════════════════════════════════════════════════════
+        // Per-Sample XAI JavaScript (uses uploadedData from main dashboard script below)
+        // ═══════════════════════════════════════════════════════════════
+
+        let xaiSamples = [];
+        var xaiTextRef = '';
+        const PSX_DATASETS_BUCKET = window.XAI_CONFIG.datasetsBucket;
+        const PSX_USER_ID = window.XAI_CONFIG.username;
+
+        function getCurrentDatasetFilename() {
+            if (typeof uploadedData === 'undefined' || !uploadedData || !uploadedData.file_path) return '';
+            const fp = uploadedData.file_path;
+            return fp.split(/[/\\\\]/).pop() || '';
+        }
+
+        function getCurrentDatasetType() {
+            if (uploadedData && uploadedData.dataset_type) return uploadedData.dataset_type;
+            if (uploadedData && uploadedData.data_summary && uploadedData.data_summary.preprocessing_info) {
+                const fmt = uploadedData.data_summary.preprocessing_info.dataset_format;
+                if (fmt === 'yolo' || fmt === 'image_folder') return 'folder';
+            }
+            return 'file';
+        }
+
+        function getUC2TextRef() {
+            const fn = getCurrentDatasetFilename();
+            if (!fn) return '';
+            return 'minio://' + PSX_DATASETS_BUCKET + '/' + PSX_USER_ID + '/' + fn;
+        }
+
+        function hideXAISubTabs() {
+            const tabRow = document.getElementById('xaiSubTabRow');
+            if (tabRow) tabRow.style.display = 'none';
+        }
+
+        function showXAISubTabs() {
+            const tabRow = document.getElementById('xaiSubTabRow');
+            if (tabRow) tabRow.style.display = 'inline-flex';
+        }
+
+        function showPerSampleMessage(msg) {
+            const p1 = document.getElementById('panelUC1');
+            const p2 = document.getElementById('panelUC2');
+            const p3 = document.getElementById('panelUC3');
+            if (p1) p1.style.display = 'none';
+            if (p2) p2.style.display = 'none';
+            if (p3) p3.style.display = 'none';
+            const pb = document.getElementById('panelBCPNN');
+            if (pb) pb.style.display = 'none';
+            let msgDiv = document.getElementById('xaiNoDataMsg');
+            if (!msgDiv) {
+                msgDiv = document.createElement('div');
+                msgDiv.id = 'xaiNoDataMsg';
+                msgDiv.className = 'empty-state';
+                const panel = document.getElementById('panelPerSample');
+                if (panel) panel.prepend(msgDiv);
+            }
+            msgDiv.innerHTML = '<div class="empty-state-title">Per-sample explanations</div><p class="empty-state-description">' + msg + '</p>'
+                + '<p class="empty-state-description">No upload is needed for <strong>Telecom · allocation</strong> or <strong>Brain-like · intrinsic</strong>.</p>';
+            msgDiv.style.display = 'block';
+            showXAISubTabs();
+        }
+
+        function switchMainTab(tab) {
+            const bulk = document.getElementById('panelBulk');
+            const ps = document.getElementById('panelPerSample');
+            if (bulk) bulk.style.display = tab === 'bulk' ? 'block' : 'none';
+            if (ps) ps.style.display = tab === 'persample' ? 'block' : 'none';
+            const tb = document.getElementById('mainTabBulk');
+            const tp = document.getElementById('mainTabPerSample');
+            [[tb, 'bulk'], [tp, 'persample']].forEach(([btn, name]) => {
+                if (!btn) return;
+                btn.classList.toggle('active', tab === name);
+                btn.setAttribute('aria-selected', tab === name ? 'true' : 'false');
+            });
+            if (tab === 'persample') {
+                loadXAIModels();
+                showXAISubTabs();
+                if (typeof uploadedData === 'undefined' || !uploadedData) {
+                    showPerSampleMessage('Upload or select a dataset for UC1/UC2, or use UC3 with preloaded telecom instances.');
+                    switchXAITab('uc3');
+                    return;
+                }
+                const msgDiv = document.getElementById('xaiNoDataMsg');
+                if (msgDiv) msgDiv.style.display = 'none';
+                let dataType = (uploadedData.data_summary && uploadedData.data_summary.data_type) || uploadedData.data_type;
+                if (!dataType && typeof getSelectedDataType === 'function') {
+                    try { dataType = getSelectedDataType(); } catch (e) {}
+                }
+                if (dataType === 'image') {
+                    switchXAITab('uc1');
+                } else if (dataType === 'text' || dataType === 'sentiment') {
+                    switchXAITab('uc2');
+                } else {
+                    switchXAITab('uc2');
+                }
+            }
+        }
+
+        // ── Shared UI helpers ────────────────────────────────────────────────
+        function xaiEsc(v) {
+            return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        /** Non-blocking notification (replaces window.alert). type: error|warning|success|info */
+        function toast(message, type) {
+            type = type || 'info';
+            let host = document.getElementById('toastHost');
+            if (!host) {
+                host = document.createElement('div');
+                host.id = 'toastHost';
+                host.setAttribute('aria-live', 'polite');
+                document.body.appendChild(host);
+            }
+            const el = document.createElement('div');
+            el.className = 'toast ' + type;
+            el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+            el.innerHTML = '<span class="toast-dot" aria-hidden="true"></span><span>' + xaiEsc(message) + '</span><button aria-label="Dismiss">×</button>';
+            el.querySelector('button').onclick = () => el.remove();
+            host.appendChild(el);
+            setTimeout(() => el.remove(), type === 'error' ? 9000 : 5000);
+        }
+
+        /** Turn backend/HTTP errors into a sentence a user can act on. */
+        function friendlyError(raw, context) {
+            const s = String(raw || '');
+            if (/422|Unprocessable/i.test(s) && context === 'saliency') return 'Nothing to explain: the detector found no object at that index in this image. Run "Detect objects" first, then pick a detection that exists.';
+            if (/rustfs|unparallel|minio|MaxRetryError|ConnectTimeout|S3Error|Connection refused/i.test(s))
+                return 'The shared EXTRA-BRAIN storage (RustFS) is not reachable right now, so this data cannot be read or saved. Please try again later.';
+            if (/401|Not authenticated/i.test(s)) return 'Your session has expired. Please sign in again.';
+            if (/timed? ?out|504/i.test(s)) return 'This took too long to finish. Please try again (or use a smaller setting).';
+            if (/Failed to fetch|NetworkError|503|unavailable/i.test(s)) return 'The analysis service is not reachable right now. Please try again in a moment.';
+            return s.replace(/^Error:\s*/, '') || 'Something went wrong.';
+        }
+
+        /** Dataset sentiment label → {cls, text}; numbers are FinBERT-style scores (−1 … +1). */
+        function parseSentimentLabel(label) {
+            if (label === null || label === undefined || label === '') return null;
+            const n = Number(label);
+            if (!Number.isNaN(n)) {
+                const cls = n > 0.05 ? 'positive' : n < -0.05 ? 'negative' : 'neutral';
+                return { cls, text: cls.charAt(0).toUpperCase() + cls.slice(1) + ' · ' + (n >= 0 ? '+' : '−') + Math.abs(n).toFixed(2) };
+            }
+            const t = String(label).toLowerCase();
+            const cls = /pos/.test(t) ? 'positive' : /neg/.test(t) ? 'negative' : /neu/.test(t) ? 'neutral' : null;
+            return { cls, text: String(label) };
+        }
+
+        // ── BCPNN intrinsic XAI (NERION methods via /api/xai/intrinsic → bxai) ──
+        const BX = { status: null, methods: [], showcase: [], loaded: false, busy: false };
+        const BX_SKIP_INPUTS = ['png_base64', 'log_returns', 'dates'];
+        // Preview image kind per integer input field
+        const BX_PREVIEW_KIND = { patch: 'patch', image: 'image', id: 'image' };
+
+        function bxEsc(v) {
+            return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function bxTypes(prop) {
+            if (!prop) return [];
+            if (prop.type) return [prop.type];
+            return (prop.anyOf || []).map(p => p.type).filter(Boolean);
+        }
+
+        function bxRange(prop) {
+            const src = (prop.anyOf || [prop]).find(p => p.type === 'integer' || p.type === 'number') || prop;
+            return { min: src.minimum, max: src.maximum };
+        }
+
+        function bxErr(body, fallback) {
+            if (body && body.error) return body.error.message || body.error.code || JSON.stringify(body.error);
+            return fallback;
+        }
+
+        function bxInit() {
+            if (BX.loaded) return;
+            const st = document.getElementById('bxStatus');
+            fetch('/api/xai/intrinsic/status').then(r => r.json()).then(s => {
+                BX.status = s;
+                if (!s.configured) {
+                    st.innerHTML = '<span class="dot"></span>Not configured. Start the <code>bxai</code> service (<code>docker compose --profile intrinsic up -d bxai</code>) and set <code>BXAI_API_URL=http://bxai:8000</code>.';
+                    return;
+                }
+                if (!s.available) {
+                    st.innerHTML = '<span class="dot dot-bad"></span>The intrinsic XAI service is not reachable. Check that the <code>bxai</code> container is running.';
+                    return;
+                }
+                const enabled = (s.models || []).filter(m => m.enabled);
+                const off = (s.models || []).filter(m => !m.enabled).map(m => m.id);
+                st.innerHTML = '<span class="dot dot-ok"></span>bxai ' + bxEsc(s.version || '') + ' · model volume ' + bxEsc(s.volume_version || '—')
+                    + (off.length ? ' · switched off here: ' + bxEsc(off.join(', ')) : '');
+                const sel = document.getElementById('bxModel');
+                sel.innerHTML = enabled.map(m => '<option value="' + bxEsc(m.id) + '">' + bxEsc(m.title || m.id) + '</option>').join('');
+                document.getElementById('bxControls').style.display = enabled.length ? 'block' : 'none';
+                if (!enabled.length) st.innerHTML += ' · no models enabled';
+                BX.loaded = true;
+                if (enabled.length) bxLoadMethods();
+            }).catch(() => { st.textContent = 'Could not reach the dashboard API.'; });
+        }
+
+        function bxLoadMethods() {
+            const model = document.getElementById('bxModel').value;
+            document.getElementById('bxResult').innerHTML = '';
+            Promise.all([
+                fetch('/api/xai/intrinsic/' + model + '/methods').then(r => r.json()),
+                fetch('/api/xai/intrinsic/' + model + '/showcase').then(r => r.json()).catch(() => [])
+            ]).then(([methods, showcase]) => {
+                BX.methods = Array.isArray(methods) ? methods : [];
+                BX.showcase = Array.isArray(showcase) ? showcase : [];
+                document.getElementById('bxMethod').innerHTML = BX.methods
+                    .map(m => '<option value="' + bxEsc(m.id) + '">' + bxEsc(m.title || m.id) + '</option>').join('');
+                bxRenderForm();
+            });
+        }
+
+        function bxCurrentMethod() {
+            const id = document.getElementById('bxMethod').value;
+            return BX.methods.find(m => m.id === id);
+        }
+
+        function bxField(name, prop, value, prefix) {
+            const types = bxTypes(prop);
+            const id = prefix + '_' + name;
+            const label = '<label style="font-size:0.8rem; font-weight:600;" title="' + bxEsc(prop.description || '') + '">'
+                + bxEsc(prop.title || name) + '</label>';
+            const base = 'width:100%; padding:6px; border-radius:4px; border:1px solid var(--border);';
+            const enumVals = prop.enum || ((prop.anyOf || []).find(p => p.enum) || {}).enum;
+            let ctl;
+            if (enumVals) {
+                ctl = '<select id="' + id + '" style="' + base + '">' + enumVals.map(v =>
+                    '<option' + (v === value ? ' selected' : '') + '>' + bxEsc(v) + '</option>').join('') + '</select>';
+            } else if (types.includes('boolean')) {
+                ctl = '<div><input type="checkbox" id="' + id + '"' + (value ? ' checked' : '') + '></div>';
+            } else if (types.includes('integer') || types.includes('number')) {
+                const rg = bxRange(prop);
+                ctl = '<input type="number" id="' + id + '" value="' + (value ?? '') + '"'
+                    + (rg.min !== undefined ? ' min="' + rg.min + '"' : '') + (rg.max !== undefined ? ' max="' + rg.max + '"' : '')
+                    + ' placeholder="' + (rg.max !== undefined ? rg.min + '–' + rg.max : '') + '" style="' + base + '"'
+                    + (prefix === 'bxIn' && BX_PREVIEW_KIND[name] ? ' oninput="bxPreview()"' : '') + '>';
+            } else {
+                const isDate = /date|end/i.test(name);
+                ctl = '<input type="' + (isDate ? 'date' : 'text') + '" id="' + id + '" value="' + bxEsc(value ?? '') + '" style="' + base + '">';
+            }
+            return '<div>' + label + ctl + '</div>';
+        }
+
+        function bxRenderForm(fill) {
+            const m = bxCurrentMethod();
+            const inBox = document.getElementById('bxInputFields');
+            const pBox = document.getElementById('bxParamFields');
+            inBox.innerHTML = ''; pBox.innerHTML = '';
+            document.getElementById('bxResult').innerHTML = '';
+            if (!m) return;
+            document.getElementById('bxMethodSummary').textContent = (m.scope === 'model' ? 'Model-level · ' : 'Per input · ') + (m.summary || '');
+            const inProps = (m.input_schema && m.input_schema.properties) || {};
+            const inVals = (fill && fill.input) || {};
+            Object.entries(inProps).forEach(([name, prop]) => {
+                if (BX_SKIP_INPUTS.includes(name)) return;
+                const t = bxTypes(prop);
+                if (!(t.includes('integer') || t.includes('string'))) return;   // skip raw arrays
+                inBox.insertAdjacentHTML('beforeend', bxField(name, prop, inVals[name], 'bxIn'));
+            });
+            const pProps = (m.params_schema && m.params_schema.properties) || {};
+            const pVals = (fill && fill.params) || {};
+            Object.entries(pProps).forEach(([name, prop]) => {
+                pBox.insertAdjacentHTML('beforeend', bxField(name, prop, pVals[name] ?? prop.default, 'bxP'));
+            });
+            if (!inBox.innerHTML && !pBox.innerHTML) {
+                inBox.innerHTML = '<span style="font-size:0.8rem; color:var(--text-muted);">No input needed: this explains the model itself.</span>';
+            }
+            const cases = BX.showcase.filter(c => c.method === m.id);
+            document.getElementById('bxShowcase').innerHTML = '<option value="">' + (cases.length ? '— choose (' + cases.length + ') —' : '— none —') + '</option>'
+                + cases.map((c, i) => '<option value="' + i + '">' + bxEsc(c.label || ('case ' + (i + 1))) + '</option>').join('');
+            bxPreview();
+        }
+
+        function bxApplyShowcase() {
+            const m = bxCurrentMethod();
+            const idx = document.getElementById('bxShowcase').value;
+            if (!m || idx === '') return;
+            const c = BX.showcase.filter(x => x.method === m.id)[Number(idx)];
+            if (!c) return;
+            const keep = idx;
+            bxRenderForm({ input: c.input || {}, params: c.params || {} });
+            document.getElementById('bxShowcase').value = keep;
+        }
+
+        function bxCollect(prefix, schema) {
+            const out = {};
+            Object.entries((schema && schema.properties) || {}).forEach(([name, prop]) => {
+                const el = document.getElementById(prefix + '_' + name);
+                if (!el) return;
+                const t = bxTypes(prop);
+                if (el.type === 'checkbox') { out[name] = el.checked; return; }
+                if (el.value === '') return;
+                out[name] = (t.includes('integer')) ? parseInt(el.value, 10) : (t.includes('number') ? parseFloat(el.value) : el.value);
+            });
+            return out;
+        }
+
+        function bxPreview() {
+            const box = document.getElementById('bxPreview');
+            const model = document.getElementById('bxModel').value;
+            const m = bxCurrentMethod();
+            const inputs = m ? bxCollect('bxIn', m.input_schema) : {};
+            const name = Object.keys(BX_PREVIEW_KIND).find(k => inputs[k] !== undefined);
+            if (!name) { box.innerHTML = 'No input preview'; return; }
+            const url = '/api/xai/intrinsic/' + model + '/inputs/' + BX_PREVIEW_KIND[name] + '/' + inputs[name] + '/png';
+            box.innerHTML = '<img src="' + url + '" alt="input" style="max-width:100%; max-height:200px; image-rendering:pixelated;" onerror="this.parentNode.textContent=\'No preview for this id\'">';
+        }
+
+        function bxRun() {
+            if (BX.busy) return;
+            const model = document.getElementById('bxModel').value;
+            const m = bxCurrentMethod();
+            if (!m) return;
+            const body = { params: bxCollect('bxP', m.params_schema) };
+            const input = bxCollect('bxIn', m.input_schema);
+            if (Object.keys(input).length) body.input = input;
+            const state = document.getElementById('bxRunState');
+            const btn = document.getElementById('bxRunBtn');
+            BX.busy = true; btn.disabled = true;
+            const t0 = Date.now();
+            const tick = setInterval(() => { state.textContent = 'Computing… ' + Math.round((Date.now() - t0) / 1000) + 's'; }, 500);
+            const done = (msg) => { clearInterval(tick); BX.busy = false; btn.disabled = false; state.textContent = msg || ''; };
+            fetch('/api/xai/intrinsic/' + model + '/' + m.id, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+            }).then(r => r.json().then(j => [r.status, j])).then(([code, j]) => {
+                if (code === 200) { done(); bxRender(j); return; }
+                if (code === 202 && j.poll) { bxPoll(j.poll, t0, done); return; }
+                done(); bxShowError(bxErr(j, 'Request failed (' + code + ')'));
+            }).catch(e => { done(); bxShowError(String(e)); });
+        }
+
+        function bxPoll(url, t0, done) {
+            fetch(url).then(r => r.json().then(j => [r.status, j])).then(([code, j]) => {
+                if (code === 200) { done(); bxRender(j); return; }
+                if ((code === 202 || code === 404) && Date.now() - t0 < 180000) { setTimeout(() => bxPoll(url, t0, done), 2000); return; }
+                done(); bxShowError(bxErr(j, 'Timed out waiting for the explanation'));
+            }).catch(e => { done(); bxShowError(String(e)); });
+        }
+
+        function bxShowError(msg) {
+            document.getElementById('bxResult').innerHTML = '<div style="padding:12px; border-radius:8px; background:#fdecea; color:#a12622; font-size:0.85rem;">' + bxEsc(msg) + '</div>';
+        }
+
+        function bxFmt(v) {
+            if (v === null || v === undefined) return '—';
+            if (typeof v === 'number') return Number.isInteger(v) ? String(v) : (Math.abs(v) < 0.01 || Math.abs(v) >= 1e4 ? v.toExponential(3) : v.toFixed(4));
+            if (Array.isArray(v)) return v.length > 12 ? '[' + v.slice(0, 12).map(bxFmt).join(', ') + ', … (' + v.length + ')]' : '[' + v.map(bxFmt).join(', ') + ']';
+            if (typeof v === 'object') return Object.entries(v).map(([k, x]) => k + ': ' + bxFmt(x)).join(' · ');
+            return String(v);
+        }
+
+        function bxRender(e) {
+            const srcColor = { precomputed: '#2E75B6', cached: '#5b8c3a', memory: '#5b8c3a', computed: '#a15c00' }[e.source] || '#666';
+            const rows = Object.entries(e.summary || {}).map(([k, v]) =>
+                '<tr><td style="padding:4px 8px; color:var(--text-muted); white-space:nowrap; vertical-align:top;">' + bxEsc(k.replace(/_/g, ' ')) + '</td>'
+                + '<td style="padding:4px 8px; font-family:monospace; font-size:0.8rem; word-break:break-word;">' + bxEsc(bxFmt(v)) + '</td></tr>').join('');
+            const checks = e.checks && typeof e.checks === 'object' ? Object.entries(e.checks) : [];
+            // Checks are identities the service verified on this explanation: booleans, or
+            // numeric residuals (≈ 0 means the decomposition reproduces the model exactly).
+            const checkHtml = checks.length ? '<details style="margin-top:8px; font-size:0.75rem; color:var(--text-muted);"><summary style="cursor:pointer;">Checks (' + checks.length + ')</summary>'
+                + '<table style="margin-top:4px; border-collapse:collapse;">' + checks.map(([k, v]) => {
+                    const ok = (v === true) || (v && v.ok === true) || (v && v.pass === true);
+                    const bad = (v === false) || (v && (v.ok === false || v.pass === false));
+                    const val = (typeof v === 'boolean') ? (ok ? '✓ yes' : '✗ no') : bxFmt(v && typeof v === 'object' && 'value' in v ? v.value : v);
+                    return '<tr><td style="padding:1px 8px 1px 0;">' + bxEsc(k.replace(/_/g, ' ')) + '</td><td style="font-family:monospace;">' + (bad ? '✗ ' : '') + bxEsc(val) + '</td></tr>';
+                }).join('') + '</table></details>' : '';
+            const figs = Object.entries(e.figures || {}).map(([name, url]) =>
+                '<figure style="margin:0;"><figcaption style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); margin-bottom:4px;">' + bxEsc(name.replace(/_/g, ' ')) + '</figcaption>'
+                + '<a href="' + url + '" target="_blank" rel="noopener"><img src="' + url + '" alt="' + bxEsc(name) + '" style="width:100%; border:1px solid var(--border); border-radius:6px; background:#fff;"></a></figure>').join('');
+            document.getElementById('bxResult').innerHTML =
+                '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:0.8rem;">'
+                + '<span style="padding:2px 8px; border-radius:10px; color:#fff; background:' + srcColor + ';">' + bxEsc(e.source || '') + '</span>'
+                + '<span style="color:var(--text-muted);">' + bxEsc(e.model + ' · ' + e.method) + (e.elapsed_s != null ? ' · ' + Number(e.elapsed_s).toFixed(2) + ' s' : '') + '</span>'
+                + '<span style="color:var(--text-subtle); font-family:monospace;" title="Content key: same model, method, input and params give the same key">' + bxEsc(String(e.key || '').slice(0, 12)) + '…</span></div>'
+                + '<div style="display:grid; grid-template-columns:minmax(260px, 1fr) 2fr; gap:16px; align-items:start;">'
+                + '<div><h4 style="margin:0 0 6px 0;">Summary</h4><table style="width:100%; border-collapse:collapse; font-size:0.85rem;">' + rows + '</table>' + checkHtml + '</div>'
+                + '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px;">' + (figs || '<span style="color:var(--text-subtle);">No figures</span>') + '</div>'
+                + '</div>';
+        }
+
+        function switchXAITab(tab) {
+            const msgDiv = document.getElementById('xaiNoDataMsg');
+            if (msgDiv && tab !== 'uc3') msgDiv.style.display = 'none';
+            if (tab === 'uc3' && msgDiv) msgDiv.style.display = 'none';
+            document.getElementById('panelUC1').style.display = tab === 'uc1' ? 'block' : 'none';
+            document.getElementById('panelUC2').style.display = tab === 'uc2' ? 'block' : 'none';
+            const p3 = document.getElementById('panelUC3');
+            if (p3) p3.style.display = tab === 'uc3' ? 'block' : 'none';
+            const pb = document.getElementById('panelBCPNN');
+            if (pb) pb.style.display = tab === 'bcpnn' ? 'block' : 'none';
+            if (tab === 'bcpnn' && msgDiv) msgDiv.style.display = 'none';
+            [['uc1', 'tabUC1'], ['uc2', 'tabUC2'], ['uc3', 'tabUC3'], ['bcpnn', 'tabBCPNN']].forEach(([key, id]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.toggle('active', tab === key);
+                el.setAttribute('aria-selected', tab === key ? 'true' : 'false');
+            });
+            try { sessionStorage.setItem('xaiTab', tab); } catch (e) {}
+            const badge = document.getElementById('xaiModelBadge');
+            if (badge) {
+                badge.textContent = 'Model: ' + ({
+                    uc1: 'YOLO object detector',
+                    uc2: 'FinBERT sentiment classifier',
+                    uc3: 'Edge user allocation solver (optimisation, no ML model)',
+                    bcpnn: 'BCPNN brain-like models (served by bxai)',
+                }[tab] || '—');
+            }
+            if (tab === 'uc1') loadUC1Images();
+            if (tab === 'uc2') loadUC2Samples();
+            if (tab === 'uc3') loadUC3Instances();
+            if (tab === 'bcpnn') bxInit();
+        }
+
+        function loadXAIModels() {
+            fetch('/api/xai/models').then(r => r.json()).then(data => {
+                const sel = document.getElementById('xaiModelSelect');
+                sel.innerHTML = '';
+                (data.models || []).forEach(m => {
+                    const opt = document.createElement('option');
+                    opt.value = m.id;
+                    opt.textContent = m.name + ' (' + m.use_case.toUpperCase() + ')';
+                    sel.appendChild(opt);
+                });
+                if (!data.models || data.models.length === 0) sel.innerHTML = '<option>No models available</option>';
+            }).catch(() => {
+                document.getElementById('xaiModelSelect').innerHTML = '<option>Model service unavailable</option>';
+            });
+        }
+
+        // Floating progress pill (always visible, with elapsed time) for long XAI runs
+        let _xaiSpinTimer = null;
+        function showXAISpinner(msg) {
+            const el = document.getElementById('xaiSpinner');
+            const label = (msg || 'Working…').replace(/\.\.\.$/, '…');
+            const t0 = Date.now();
+            const render = () => {
+                const s = Math.round((Date.now() - t0) / 1000);
+                document.getElementById('xaiSpinnerText').textContent = label + (s >= 2 ? ' ' + s + 's' : '');
+            };
+            render();
+            clearInterval(_xaiSpinTimer);
+            _xaiSpinTimer = setInterval(render, 1000);
+            el.classList.add('floating');
+            el.style.display = 'flex';
+        }
+        function hideXAISpinner() {
+            clearInterval(_xaiSpinTimer);
+            document.getElementById('xaiSpinner').style.display = 'none';
+        }
+
+        // ── UC1 ──
+        function loadUC1Images() {
+            const currentFile = getCurrentDatasetFilename();
+            if (!currentFile) {
+                const sel = document.getElementById('uc1ImageSelect');
+                sel.innerHTML = '<option value="">No dataset filename — select a dataset first</option>';
+                return;
+            }
+            const url = '/api/xai/uc1/images-from-current?filename=' + encodeURIComponent(currentFile) + '&n=50';
+            fetch(url).then(r => r.json()).then(data => {
+                const sel = document.getElementById('uc1ImageSelect');
+                const keep = sel.value;  // keep the user's choice when the tab is re-opened
+                sel.innerHTML = '<option value="">— choose an image —</option>';
+                (data.images || []).forEach(function(img) {
+                    const opt = document.createElement('option');
+                    opt.value = img.path;
+                    const file = String(img.path || '').split('/').pop();
+                    const label = img.label && img.label !== 'unknown' ? ' · ' + img.label : '';
+                    opt.textContent = '#' + img.index + ' · ' + file + label;
+                    opt.dataset.source = 'uploaded';
+                    sel.appendChild(opt);
+                });
+                if (!data.images || data.images.length === 0) {
+                    sel.innerHTML = '<option value="">No images found in this dataset</option>';
+                } else if (keep && [...sel.options].some(o => o.value === keep)) {
+                    sel.value = keep;
+                }
+            }).catch(function() {
+                document.getElementById('uc1ImageSelect').innerHTML = '<option value="">Failed to load images</option>';
+            });
+        }
+
+        function loadUC1Image() {
+            const sel = document.getElementById('uc1ImageSelect');
+            if (!sel.value) return;
+            const path = sel.value.split('/').map(function(p) { return encodeURIComponent(p); }).join('/');
+            const primary = '/api/xai/uc1/uploaded-image/' + path;
+            const fallbackPath = '/api/xai/uc1/image/' + path;
+            const box = document.getElementById('uc1ImageBox');
+            box.innerHTML = '';
+            const img = document.createElement('img');
+            img.style.maxWidth = '100%';
+            img.style.maxHeight = '400px';
+            img.onerror = function() {
+                img.onerror = null;
+                img.src = fallbackPath;
+            };
+            img.src = primary;
+            box.appendChild(img);
+        }
+
+        function getUC1ImageRef() {
+            const sel = document.getElementById('uc1ImageSelect');
+            const v = sel && sel.value;
+            if (!v) return '';
+            if (v.startsWith('train/')) {
+                return 'minio://uc1-robotics/' + v;
+            }
+            if (v.includes('/') || getCurrentDatasetType() === 'folder') {
+                return 'local://uploads/' + v;
+            }
+            return 'minio://uc1-robotics/' + PSX_USER_ID + '/' + v;
+        }
+
+        function runUC1Predict() {
+            const ref = getUC1ImageRef();
+            if (!ref) return toast('Select an image first', 'warning');
+            showXAISpinner('Running object detection...');
+            fetch('/api/xai/uc1/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({image_ref: ref}) })
+                .then(r => r.json()).then(data => {
+                    hideXAISpinner();
+                    const dets = (data.detections || [[]])[0];
+                    if (!dets.length) {
+                        document.getElementById('uc1DetTable').innerHTML = '<div class="xai-notice warning">No objects detected in this image, so there is nothing to explain. Try another image.</div>';
+                        return;
+                    }
+                    const cur = parseInt(document.getElementById('uc1DetIdx').value) || 0;
+                    let html = '<div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:4px;">Click a detection to explain it.</div>'
+                        + '<table style="width:100%; border-collapse:collapse; font-size:0.8rem;">'
+                        + '<tr style="background:#f0f0f0;"><th style="padding:4px;">#</th><th>Object</th><th>Confidence</th><th title="x1, y1, x2, y2 as a fraction of the image">Box</th></tr>';
+                    dets.forEach((d, i) => {
+                        html += '<tr class="det-row' + (i === cur ? ' selected' : '') + '" data-idx="' + i + '" tabindex="0">'
+                            + '<td style="padding:4px; text-align:center;">' + i + '</td><td>' + xaiEsc(d.class_name) + '</td>'
+                            + '<td>' + (d.confidence * 100).toFixed(0) + '%</td>'
+                            + '<td style="color:var(--text-muted);">' + d.bbox.map(v => v.toFixed(2)).join(', ') + '</td></tr>';
+                    });
+                    html += '</table>';
+                    const box = document.getElementById('uc1DetTable');
+                    box.innerHTML = html;
+                    box.querySelectorAll('.det-row').forEach(row => {
+                        const pick = () => {
+                            document.getElementById('uc1DetIdx').value = row.dataset.idx;
+                            box.querySelectorAll('.det-row').forEach(r => r.classList.toggle('selected', r === row));
+                        };
+                        row.onclick = pick;
+                        row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+                    });
+                }).catch(e => { hideXAISpinner(); toast('Prediction failed: ' + friendlyError(e.message), 'error'); });
+        }
+
+        function runUC1Saliency() {
+            const ref = getUC1ImageRef();
+            if (!ref) return toast('Select an image first', 'warning');
+            const ps = document.getElementById('uc1PatchStride').value.split(',');
+            showXAISpinner('Computing saliency (may take 30s+)...');
+            fetch('/api/xai/uc1/saliency', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({
+                    image_ref: ref,
+                    detection_index: parseInt(document.getElementById('uc1DetIdx').value),
+                    patch_size: parseInt(ps[0]),
+                    stride: parseInt(ps[1]),
+                    iou_thres: parseFloat(document.getElementById('uc1IoU').value)
+                })
+            }).then(r => r.json()).then(data => {
+                hideXAISpinner();
+                if (data.error) { document.getElementById('uc1SaliencyBox').innerHTML = '<div class="xai-notice warning">' + xaiEsc(friendlyError(data.error, 'saliency')) + '</div>'; return; }
+                document.getElementById('uc1SaliencyBox').innerHTML = '<img src="data:image/png;base64,' + data.result + '" style="max-width:100%; max-height:400px;">';
+                const refEl = document.getElementById('uc1StorageRef');
+                refEl.textContent = data.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
+                refEl.title = data.storage_ref || '';
+            }).catch(e => { hideXAISpinner(); toast('Saliency failed: ' + friendlyError(e.message, 'saliency'), 'error'); });
+        }
+
+        // ── UC2 ──
+        function loadUC2Samples() {
+            fetch('/api/xai/persample/samples?n=50')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.error) {
+                        document.getElementById('uc2TextBox').textContent = data.error;
+                        return;
+                    }
+                    xaiSamples = data.samples || [];
+                    var maxIdx = Math.max(0, xaiSamples.length - 1);
+                    document.getElementById('uc2MaxLabel').textContent = maxIdx;
+                    document.getElementById('uc2SampleIdx').max = maxIdx;
+                    if (xaiSamples.length > 0) {
+                        loadUC2Sample(0);
+                        exportForXAI();
+                    } else {
+                        document.getElementById('uc2TextBox').textContent = 'No text samples found in this dataset.';
+                    }
+                })
+                .catch(function(err) {
+                    document.getElementById('uc2TextBox').textContent = 'Failed to load samples. Make sure data is uploaded and ingested first.';
+                });
+        }
+
+        function exportForXAI() {
+            fetch('/api/xai/persample/export-csv', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.text_ref) {
+                        xaiTextRef = data.text_ref;
+                        console.log('XAI export ready:', xaiTextRef);
+                    }
+                })
+                .catch(function(err) { console.warn('Export for XAI failed:', err); });
+        }
+
+        function loadUC2Sample(idx) {
+            idx = parseInt(idx);
+            document.getElementById('uc2IdxLabel').textContent = idx;
+            document.getElementById('uc2SampleIdx').value = idx;
+            if (idx < xaiSamples.length) {
+                var s = xaiSamples[idx];
+                document.getElementById('uc2TextBox').textContent = s.text || '(empty)';
+                var parsed = parseSentimentLabel(s.sentiment);
+                var asset = s.asset ? ' · Asset: ' + xaiEsc(s.asset) : '';
+                document.getElementById('uc2TrueLabel').innerHTML = '<strong>Dataset label:</strong> '
+                    + (parsed ? xaiEsc(parsed.text) : '<em>none</em>') + asset;
+            }
+            document.getElementById('uc2OcclusionResult').innerHTML = '';
+            document.getElementById('uc2LimeResult').innerHTML = '';
+            document.getElementById('uc2PredBar').style.display = 'none';
+        }
+
+        function runUC2Predict() {
+            const idx = parseInt(document.getElementById('uc2SampleIdx').value);
+            if (idx >= xaiSamples.length) return;
+            const text = xaiSamples[idx].text;
+            showXAISpinner('Running FinBERT prediction...');
+            fetch('/api/xai/uc2/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text}) })
+                .then(r => r.json()).then(data => {
+                    hideXAISpinner();
+                    const p = (data.predictions || [{}])[0];
+                    document.getElementById('uc2PosScore').textContent = (p.positive || 0).toFixed(3);
+                    document.getElementById('uc2NegScore').textContent = (p.negative || 0).toFixed(3);
+                    document.getElementById('uc2NeuScore').textContent = (p.neutral || 0).toFixed(3);
+                    // Compare the model's top class with the dataset label
+                    const scores = { positive: p.positive || 0, negative: p.negative || 0, neutral: p.neutral || 0 };
+                    const predCls = Object.keys(scores).reduce((a, b) => scores[a] >= scores[b] ? a : b);
+                    const label = parseSentimentLabel(xaiSamples[idx].sentiment);
+                    const bar = document.getElementById('uc2PredBar');
+                    let badge = document.getElementById('uc2AgreeBadge');
+                    if (!badge) {
+                        badge = document.createElement('div');
+                        badge.id = 'uc2AgreeBadge';
+                        badge.style.cssText = 'margin-top:8px; font-size:0.8rem; color:#374151;';
+                        bar.appendChild(badge);
+                    }
+                    if (label && label.cls) {
+                        const agree = label.cls === predCls;
+                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(0) + '%)'
+                            + '<span class="agree-badge ' + (agree ? 'ok' : 'bad') + '">'
+                            + (agree ? '✓ agrees with label' : '✗ disagrees with label (' + label.cls + ')') + '</span>'
+                            + (agree ? '' : '<div style="margin-top:4px; color:var(--text-muted);">Worth explaining: occlusion and LIME below show which words pushed the model away from the label.</div>');
+                    } else {
+                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(0) + '%)';
+                    }
+                    bar.style.display = 'block';
+                }).catch(e => { hideXAISpinner(); toast('Prediction failed: ' + friendlyError(e.message), 'error'); });
+        }
+
+        function renderWordScores(container, wordScores, title, text) {
+            const maxScore = Math.max(...wordScores.map(w => Math.abs(w.importance)), 0.001);
+            // Inline highlighted text
+            let wordMap = {};
+            wordScores.forEach(w => { wordMap[w.word] = w.importance; });
+            const words = wordScores[0] && wordScores[0].index !== undefined
+                ? wordScores.sort((a,b) => a.index - b.index).map(w => w.word)
+                : text.split(' ');
+            let spans = words.map(word => {
+                const score = wordMap[word] || 0;
+                const intensity = Math.min(0.85, Math.max(0.15, Math.abs(score) / maxScore));
+                const color = score > 0 ? 'rgba(0,180,0,' + intensity.toFixed(2) + ')'
+                            : score < 0 ? 'rgba(220,0,0,' + intensity.toFixed(2) + ')'
+                            : 'transparent';
+                return '<span class="xai-word" style="background:' + color + ';" title="' + score.toFixed(4) + '">' + xaiEsc(word) + '</span>';
+            }).join(' ');
+
+            // Bar chart
+            const top15 = wordScores.sort((a,b) => Math.abs(b.importance) - Math.abs(a.importance)).slice(0, 15);
+            let bars = top15.map(w => {
+                const pct = Math.abs(w.importance) / maxScore * 100;
+                const clr = w.importance >= 0 ? '#2ecc71' : '#e74c3c';
+                return '<div style="display:flex; align-items:center; gap:6px; margin:2px 0;"><span style="width:70px; font-size:0.75rem; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + xaiEsc(w.word) + '">' + xaiEsc(w.word) + '</span><div style="flex:1; height:14px; background:#f0f0f0; border-radius:3px;"><div style="width:' + pct + '%; height:100%; background:' + clr + '; border-radius:3px;"></div></div><span style="font-size:0.7rem; width:50px;">' + w.importance.toFixed(3) + '</span></div>';
+            }).join('');
+
+            container.innerHTML = '<h4 style="margin:0 0 8px 0;">' + title + '</h4>'
+                + '<div style="font-size:0.85rem; line-height:2.2; padding:10px; border:1px solid var(--border); border-radius:5px; background:var(--surface-muted); margin-bottom:8px;">' + spans + '</div>'
+                + '<div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;"><span style="background:rgba(0,180,0,0.6); padding:2px 6px; border-radius:3px;">supports</span> <span style="background:rgba(220,0,0,0.6); padding:2px 6px; border-radius:3px; color:#fff;">opposes</span></div>'
+                + bars;
+        }
+
+        function runUC2Occlusion() {
+            var idx = parseInt(document.getElementById('uc2SampleIdx').value);
+            if (idx >= xaiSamples.length) return toast('No sample selected', 'warning');
+            if (!xaiTextRef) return toast('Dataset not exported yet. Please wait or reload the tab.', 'warning');
+
+            showXAISpinner('Computing occlusion importance...');
+            fetch('/api/xai/uc2/occlusion', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ text_ref: xaiTextRef, sample_index: idx })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                hideXAISpinner();
+                if (data.error) {
+                    document.getElementById('uc2OcclusionResult').innerHTML = '<span style="color:red;">' + data.error + '</span>';
+                    return;
+                }
+                var res = data.result || {};
+                var text = xaiSamples[idx] ? xaiSamples[idx].text : '';
+                renderWordScores(document.getElementById('uc2OcclusionResult'), res.word_scores || [], 'Occlusion — ' + (res.target_class || ''), text);
+            })
+            .catch(function(e) { hideXAISpinner(); toast('Occlusion failed: ' + friendlyError(e.message), 'error'); });
+        }
+
+        function runUC2Lime() {
+            var idx = parseInt(document.getElementById('uc2SampleIdx').value);
+            if (idx >= xaiSamples.length) return toast('No sample selected', 'warning');
+            if (!xaiTextRef) return toast('Dataset not exported yet. Please wait or reload the tab.', 'warning');
+            var numF = parseInt(document.getElementById('uc2LimeFeatures').value);
+            var numS = parseInt(document.getElementById('uc2LimeSamples').value);
+
+            showXAISpinner('Computing LIME (may take 20s)...');
+            fetch('/api/xai/uc2/lime', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ text_ref: xaiTextRef, sample_index: idx, num_features: numF, num_samples: numS })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                hideXAISpinner();
+                if (data.error) {
+                    document.getElementById('uc2LimeResult').innerHTML = '<span style="color:red;">' + data.error + '</span>';
+                    return;
+                }
+                var res = data.result || {};
+                var text = xaiSamples[idx] ? xaiSamples[idx].text : '';
+                renderWordScores(document.getElementById('uc2LimeResult'), res.word_scores || [], 'LIME — ' + (res.target_class || ''), text);
+            })
+            .catch(function(e) { hideXAISpinner(); toast('LIME failed: ' + friendlyError(e.message), 'error'); });
+        }
+
+        // ── UC3 ──
+        const UC3_BUCKET = 'uc3-telecom';
+        let uc3LastInstanceResult = null;
+
+        function uc3DatasetRef(dataset) {
+            return 'minio://' + UC3_BUCKET + '/datasets/' + dataset;
+        }
+        function uc3InstanceRef(dataset, instance) {
+            return 'minio://' + UC3_BUCKET + '/datasets/' + dataset + '/' + instance;
+        }
+
+        function loadUC3Instances() {
+            loadUC3Datasets();
+        }
+
+        function loadUC3Datasets() {
+            const sel = document.getElementById('uc3DatasetSelect');
+            if (!sel) return;
+            sel.innerHTML = '<option value="">Loading...</option>';
+            fetch('/api/xai/uc3/datasets')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    const datasets = data.datasets || [];
+                    sel.innerHTML = '';
+                    if (!datasets.length) {
+                        sel.innerHTML = '<option value="">No datasets — seed uc3-telecom/datasets/…</option>';
+                        document.getElementById('uc3Meta').innerHTML = '<div class="xai-notice warning">' + xaiEsc(data.error ? friendlyError(data.error) : 'No telecom instances found in storage yet.') + '</div>';
+                        return;
+                    }
+                    datasets.forEach(function(id) {
+                        const opt = document.createElement('option');
+                        opt.value = id;
+                        opt.textContent = id;
+                        sel.appendChild(opt);
+                    });
+                    document.getElementById('uc3Meta').textContent = '';
+                    onUC3DatasetChange();
+                })
+                .catch(function(e) {
+                    sel.innerHTML = '<option value="">Failed to load</option>';
+                    document.getElementById('uc3Meta').textContent = friendlyError(e.message);
+                });
+        }
+
+        function onUC3DatasetChange() {
+            const dataset = document.getElementById('uc3DatasetSelect').value;
+            const sel = document.getElementById('uc3InstanceSelect');
+            if (!dataset) {
+                sel.innerHTML = '<option value="">-- select dataset first --</option>';
+                return;
+            }
+            sel.innerHTML = '<option value="">Loading...</option>';
+            fetch('/api/xai/uc3/datasets/' + encodeURIComponent(dataset) + '/instances')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    const instances = data.instances || [];
+                    sel.innerHTML = '';
+                    if (!instances.length) {
+                        sel.innerHTML = '<option value="">No instances in this dataset</option>';
+                        return;
+                    }
+                    instances.forEach(function(id) {
+                        const opt = document.createElement('option');
+                        opt.value = id;
+                        opt.textContent = id;
+                        sel.appendChild(opt);
+                    });
+                })
+                .catch(function(e) {
+                    sel.innerHTML = '<option value="">Failed</option>';
+                    document.getElementById('uc3Meta').textContent = friendlyError(e.message);
+                });
+        }
+
+        function showUC3PlotCard(box, title, ref) {
+            const card = document.createElement('div');
+            card.style.cssText = 'border:1px solid var(--border); border-radius:8px; padding:8px; background:var(--surface-muted); min-height:160px;';
+            card.innerHTML = '<h4 style="margin:0 0 8px 0; font-size:0.9rem;">' + title + '</h4><div class="uc3-img">Loading…</div>';
+            box.appendChild(card);
+            const imgHost = card.querySelector('.uc3-img');
+            fetch('/api/xai/uc3/plot?ref=' + encodeURIComponent(ref))
+                .then(function(r) { return r.json(); })
+                .then(function(j) {
+                    if (j.error) {
+                        imgHost.innerHTML = '<span style="color:#c0392b; font-size:0.8rem;">' + j.error + '</span>';
+                        return;
+                    }
+                    imgHost.innerHTML = '<img src="data:image/png;base64,' + j.image + '" style="max-width:100%; border-radius:6px;" />';
+                })
+                .catch(function(e) {
+                    imgHost.innerHTML = '<span style="color:#c0392b;">' + e.message + '</span>';
+                });
+        }
+
+        function setUC3Metrics(items) {
+            const el = document.getElementById('uc3Metrics');
+            el.style.display = 'grid';
+            el.innerHTML = items.map(function(it) {
+                return '<div style="background:var(--surface-muted); border-radius:8px; padding:10px; text-align:center;">'
+                    + '<div style="font-size:0.7rem; color:var(--text-muted);">' + it.label + '</div>'
+                    + '<div style="font-size:1.1rem; font-weight:700; color:var(--primary);">' + it.value + '</div></div>';
+            }).join('');
+        }
+
+        function renderUC3TextBlocks(textObj) {
+            const host = document.getElementById('uc3Text');
+            if (!textObj || typeof textObj !== 'object') {
+                host.innerHTML = '';
+                return;
+            }
+            host.innerHTML = Object.keys(textObj).map(function(k) {
+                return '<details style="margin-bottom:8px;"><summary style="cursor:pointer; font-weight:600;">' + k + '</summary>'
+                    + '<pre style="white-space:pre-wrap; background:var(--surface-muted); padding:10px; border-radius:6px; font-size:0.8rem;">'
+                    + String(textObj[k] || '') + '</pre></details>';
+            }).join('');
+        }
+
+        function fillUC3UeSelect() {
+            if (!uc3LastInstanceResult || !uc3LastInstanceResult.summary) return;
+            const ues = uc3LastInstanceResult.summary.ues || [];
+            const filter = document.getElementById('uc3UeFilter').value || 'All';
+            const groups = {
+                'All': ues,
+                'Served': ues.filter(function(u) { return u.served; }),
+                'Unserved': ues.filter(function(u) { return !u.served; }),
+                'Not on nearest': ues.filter(function(u) { return u.served && !u.is_nearest; }),
+                'Critical': ues.filter(function(u) { return u.served && u.fragility_level === 'CRITICAL'; }),
+            };
+            const list = groups[filter] || ues;
+            const sel = document.getElementById('uc3UeSelect');
+            sel.innerHTML = '';
+            list.forEach(function(u) {
+                const opt = document.createElement('option');
+                opt.value = u.ue_id;
+                opt.textContent = u.served
+                    ? ('UE ' + u.ue_id + ' — S' + u.server + ' · ' + u.fragility_level)
+                    : ('UE ' + u.ue_id + ' — unserved · ' + (u.reason || ''));
+                sel.appendChild(opt);
+            });
+        }
+
+        function setupUC3UePicker(result) {
+            uc3LastInstanceResult = result;
+            const section = document.getElementById('uc3UeSection');
+            section.style.display = 'block';
+            const filter = document.getElementById('uc3UeFilter');
+            filter.innerHTML = ['All','Served','Unserved','Not on nearest','Critical']
+                .map(function(g) { return '<option value="' + g + '">' + g + '</option>'; }).join('');
+            fillUC3UeSelect();
+        }
+
+        function runUC3Global() {
+            const dataset = document.getElementById('uc3DatasetSelect').value;
+            if (!dataset) return toast('Select a dataset first.', 'warning');
+            document.getElementById('uc3UeSection').style.display = 'none';
+            showXAISpinner('Analysing every instance of the dataset…');
+            fetch('/api/xai/uc3/global', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ dataset_ref: uc3DatasetRef(dataset) })
+            })
+            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+            .then(function(res) {
+                hideXAISpinner();
+                if (!res.ok || res.body.error) {
+                    document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
+                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
+                    return;
+                }
+                const result = res.body.result || {};
+                const n = result.nearest_stat && result.nearest_stat.average || {};
+                const g = result.greedy_stat && result.greedy_stat.average || {};
+                setUC3Metrics([
+                    { label: 'Instances', value: result.n_instances },
+                    { label: 'UEs served (avg)', value: (n.pct_served != null ? n.pct_served.toFixed(1) : '-') + '%' },
+                    { label: 'On nearest (avg)', value: (n.pct_nearest != null ? n.pct_nearest.toFixed(1) : '-') + '%' },
+                    { label: 'Critical (avg)', value: (n.pct_critical != null ? n.pct_critical.toFixed(1) : '-') + '%' },
+                    { label: 'Greedy match (avg)', value: (g.pct_matching != null ? g.pct_matching.toFixed(1) : '-') + '%' },
+                ]);
+                const box = document.getElementById('uc3Results');
+                box.innerHTML = '';
+                const plots = (result.plots) || {};
+                if (plots.nearest_stat) showUC3PlotCard(box, 'Nearest-stat', plots.nearest_stat);
+                if (plots.greedy_stat) showUC3PlotCard(box, 'Greedy-stat', plots.greedy_stat);
+                renderUC3TextBlocks(result.text);
+                document.getElementById('uc3Meta').textContent = res.body.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
+            })
+            .catch(function(e) { hideXAISpinner(); toast('UC3 global failed: ' + friendlyError(e.message), 'error'); });
+        }
+
+        function runUC3Instance() {
+            const dataset = document.getElementById('uc3DatasetSelect').value;
+            const instance = document.getElementById('uc3InstanceSelect').value;
+            if (!dataset || !instance) return toast('Select a dataset and instance.', 'warning');
+            showXAISpinner('Analysing instance…');
+            fetch('/api/xai/uc3/instance', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ instance_ref: uc3InstanceRef(dataset, instance) })
+            })
+            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+            .then(function(res) {
+                hideXAISpinner();
+                if (!res.ok || res.body.error) {
+                    document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
+                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
+                    return;
+                }
+                const result = res.body.result || {};
+                const summary = result.summary || {};
+                const solution = (result.overview && result.overview.solution) || {};
+                const nServers = (result.overview && result.overview.input && result.overview.input.n_servers) || '?';
+                const nearest = result.nearest_stat || {};
+                const greedy = result.greedy_stat || {};
+                setUC3Metrics([
+                    { label: 'UEs served', value: (summary.n_served || 0) + ' / ' + (summary.n_ues || 0) },
+                    { label: 'Active servers', value: (solution.n_active_servers || 0) + ' / ' + nServers },
+                    { label: 'On nearest', value: (nearest.pct_nearest != null ? nearest.pct_nearest.toFixed(1) : '-') + '%' },
+                    { label: 'Critical', value: (nearest.pct_critical != null ? nearest.pct_critical.toFixed(1) : '-') + '%' },
+                    { label: 'Greedy match', value: (greedy.pct_matching != null ? greedy.pct_matching.toFixed(1) : '-') + '%' },
+                ]);
+                const box = document.getElementById('uc3Results');
+                box.innerHTML = '';
+                const plots = result.plots || {};
+                if (plots.solution) showUC3PlotCard(box, 'Solution', plots.solution);
+                if (plots.input) showUC3PlotCard(box, 'Problem input', plots.input);
+                renderUC3TextBlocks(result.text);
+                document.getElementById('uc3Meta').textContent = res.body.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
+                setupUC3UePicker(result);
+            })
+            .catch(function(e) { hideXAISpinner(); toast('UC3 instance failed: ' + friendlyError(e.message), 'error'); });
+        }
+
+        function runUC3Ue() {
+            const dataset = document.getElementById('uc3DatasetSelect').value;
+            const instance = document.getElementById('uc3InstanceSelect').value;
+            const ueId = parseInt(document.getElementById('uc3UeSelect').value, 10);
+            if (!dataset || !instance || isNaN(ueId)) return toast('Select dataset, instance and UE.', 'warning');
+            showXAISpinner('Explaining UE ' + ueId + '…');
+            fetch('/api/xai/uc3/ue', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ instance_ref: uc3InstanceRef(dataset, instance), ue_id: ueId })
+            })
+            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+            .then(function(res) {
+                hideXAISpinner();
+                const host = document.getElementById('uc3UeResult');
+                if (!res.ok || res.body.error) {
+                    host.innerHTML = '<div style="color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
+                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
+                    return;
+                }
+                const result = res.body.result || {};
+                const text = result.text || {};
+                if (result.served) {
+                    const a = result.assignment || {};
+                    const f = result.fragility || {};
+                    host.innerHTML = '<div style="padding:12px;background:var(--surface-muted);border-radius:8px;">'
+                        + '<div style="font-weight:700;margin-bottom:8px;">UE ' + result.ue_id + ' → S' + a.assigned_server
+                        + ' · fragility <span style="color:#c0392b;">' + (f.fragility_level || '') + '</span></div>'
+                        + '<h5>Why this server?</h5><pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.assignment || '') + '</pre>'
+                        + '<h5>How fragile?</h5><pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.fragility || '') + '</pre>'
+                        + '</div>';
+                } else {
+                    host.innerHTML = '<div style="padding:12px;background:#fdecea;border-radius:8px;">'
+                        + '<div style="font-weight:700;margin-bottom:8px;">UE ' + result.ue_id + ' — unserved</div>'
+                        + '<pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.rejection || '') + '</pre></div>';
+                }
+            })
+            .catch(function(e) { hideXAISpinner(); toast('UC3 UE failed: ' + friendlyError(e.message), 'error'); });
+        }
