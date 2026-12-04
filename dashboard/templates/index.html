@@ -241,7 +241,7 @@
                         <div>
                             <label class="field-label">Sample Index</label>
                             <input type="range" id="uc2SampleIdx" min="0" max="19" value="0" oninput="loadUC2Sample(this.value)" style="width:100%;">
-                            <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted);"><span>0</span><span id="uc2IdxLabel">0</span><span id="uc2MaxLabel">19</span></div>
+                            <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted);"><span>0</span><label style="display:flex; align-items:center; gap:6px;">Sample <input type="number" id="uc2IdxInput" class="form-control" min="0" value="0" style="width:80px; padding:2px 6px;" onchange="loadUC2Sample(this.value)"></label><span id="uc2MaxLabel">19</span></div>
                         </div>
                         <div style="display:flex; gap:8px; align-items:end;">
                             <button onclick="runUC2Predict()" class="btn btn-secondary" title="Run FinBERT and compare with the dataset label">Predict</button>

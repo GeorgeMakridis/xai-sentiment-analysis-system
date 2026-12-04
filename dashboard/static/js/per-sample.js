@@ -579,7 +579,7 @@
 
         // ── UC2 ──
         function loadUC2Samples() {
-            fetch('/api/xai/persample/samples?n=50')
+            fetch('/api/xai/persample/samples?n=500')
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
                     if (data.error) {
@@ -615,8 +615,9 @@
         }
 
         function loadUC2Sample(idx) {
-            idx = parseInt(idx);
-            document.getElementById('uc2IdxLabel').textContent = idx;
+            idx = Math.max(0, Math.min(parseInt(idx) || 0, Math.max(0, xaiSamples.length - 1)));
+            document.getElementById('uc2IdxInput').value = idx;
+            document.getElementById('uc2IdxInput').max = Math.max(0, xaiSamples.length - 1);
             document.getElementById('uc2SampleIdx').value = idx;
             if (idx < xaiSamples.length) {
                 var s = xaiSamples[idx];
@@ -669,33 +670,34 @@
         }
 
         function renderWordScores(container, wordScores, title, text) {
+            // Theme colours (chart_theme.POSITIVE / NEGATIVE); text stays in ink colours.
+            const POS = '0,131,0', NEG = '227,73,72';
             const maxScore = Math.max(...wordScores.map(w => Math.abs(w.importance)), 0.001);
-            // Inline highlighted text
-            let wordMap = {};
+            const wordMap = {};
             wordScores.forEach(w => { wordMap[w.word] = w.importance; });
             const words = wordScores[0] && wordScores[0].index !== undefined
-                ? wordScores.sort((a,b) => a.index - b.index).map(w => w.word)
+                ? wordScores.slice().sort((a, b) => a.index - b.index).map(w => w.word)
                 : text.split(' ');
-            let spans = words.map(word => {
+            const spans = words.map(word => {
                 const score = wordMap[word] || 0;
-                const intensity = Math.min(0.85, Math.max(0.15, Math.abs(score) / maxScore));
-                const color = score > 0 ? 'rgba(0,180,0,' + intensity.toFixed(2) + ')'
-                            : score < 0 ? 'rgba(220,0,0,' + intensity.toFixed(2) + ')'
-                            : 'transparent';
-                return '<span class="xai-word" style="background:' + color + ';" title="' + score.toFixed(4) + '">' + xaiEsc(word) + '</span>';
+                // Capped at 0.35 so dark text stays readable on the strongest tint
+                const a = (0.08 + 0.27 * Math.min(1, Math.abs(score) / maxScore)).toFixed(2);
+                const bg = score > 0 ? 'rgba(' + POS + ',' + a + ')' : score < 0 ? 'rgba(' + NEG + ',' + a + ')' : 'transparent';
+                return '<span class="xai-word" style="background:' + bg + ';" title="' + score.toFixed(4) + '">' + xaiEsc(word) + '</span>';
             }).join(' ');
 
-            // Bar chart
-            const top15 = wordScores.sort((a,b) => Math.abs(b.importance) - Math.abs(a.importance)).slice(0, 15);
-            let bars = top15.map(w => {
-                const pct = Math.abs(w.importance) / maxScore * 100;
-                const clr = w.importance >= 0 ? '#2ecc71' : '#e74c3c';
-                return '<div style="display:flex; align-items:center; gap:6px; margin:2px 0;"><span style="width:70px; font-size:0.75rem; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + xaiEsc(w.word) + '">' + xaiEsc(w.word) + '</span><div style="flex:1; height:14px; background:#f0f0f0; border-radius:3px;"><div style="width:' + pct + '%; height:100%; background:' + clr + '; border-radius:3px;"></div></div><span style="font-size:0.7rem; width:50px;">' + w.importance.toFixed(3) + '</span></div>';
+            const top15 = wordScores.slice().sort((a, b) => Math.abs(b.importance) - Math.abs(a.importance)).slice(0, 15);
+            const bars = top15.map(w => {
+                const pct = (Math.abs(w.importance) / maxScore * 100).toFixed(1);
+                const cls = w.importance >= 0 ? 'pos' : 'neg';
+                return '<div class="ws-row"><span class="ws-word" title="' + xaiEsc(w.word) + '">' + xaiEsc(w.word) + '</span>'
+                    + '<div class="ws-track"><div class="ws-bar ' + cls + '" style="width:' + pct + '%;"></div></div>'
+                    + '<span class="ws-val">' + (w.importance >= 0 ? '+' : '') + w.importance.toFixed(3) + '</span></div>';
             }).join('');
 
-            container.innerHTML = '<h4 style="margin:0 0 8px 0;">' + title + '</h4>'
-                + '<div style="font-size:0.85rem; line-height:2.2; padding:10px; border:1px solid var(--border); border-radius:5px; background:var(--surface-muted); margin-bottom:8px;">' + spans + '</div>'
-                + '<div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;"><span style="background:rgba(0,180,0,0.6); padding:2px 6px; border-radius:3px;">supports</span> <span style="background:rgba(220,0,0,0.6); padding:2px 6px; border-radius:3px; color:#fff;">opposes</span></div>'
+            container.innerHTML = '<h4 class="subhead">' + xaiEsc(title) + '</h4>'
+                + '<div class="ws-text">' + spans + '</div>'
+                + '<div class="ws-legend"><span><i class="ws-swatch pos"></i>supports the prediction</span><span><i class="ws-swatch neg"></i>opposes it</span></div>'
                 + bars;
         }
 
