@@ -342,7 +342,7 @@
         }
 
         function bxShowError(msg) {
-            document.getElementById('bxResult').innerHTML = '<div style="padding:12px; border-radius:8px; background:#fdecea; color:#a12622; font-size:0.85rem;">' + bxEsc(msg) + '</div>';
+            document.getElementById('bxResult').innerHTML = '<div class="xai-notice error">' + bxEsc(msg) + '</div>';
         }
 
         function bxFmt(v) {
@@ -829,22 +829,58 @@
 
         function showUC3PlotCard(box, title, ref) {
             const card = document.createElement('div');
-            card.style.cssText = 'border:1px solid var(--border); border-radius:8px; padding:8px; background:var(--surface-muted); min-height:160px;';
-            card.innerHTML = '<h4 style="margin:0 0 8px 0; font-size:0.9rem;">' + title + '</h4><div class="uc3-img">Loading…</div>';
+            card.className = 'uc3-plot-card';
+            card.innerHTML = '<div class="uc3-plot-head"><h4 class="subhead">' + xaiEsc(title) + '</h4>'
+                + '<span class="uc3-plot-hint">Click the chart to enlarge</span></div><div class="uc3-img loading-row">Loading chart…</div>';
             box.appendChild(card);
             const imgHost = card.querySelector('.uc3-img');
             fetch('/api/xai/uc3/plot?ref=' + encodeURIComponent(ref))
                 .then(function(r) { return r.json(); })
                 .then(function(j) {
                     if (j.error) {
-                        imgHost.innerHTML = '<span style="color:#c0392b; font-size:0.8rem;">' + j.error + '</span>';
+                        imgHost.innerHTML = '<div class="xai-notice error">' + xaiEsc(friendlyError(j.error)) + '</div>';
                         return;
                     }
-                    imgHost.innerHTML = '<img src="data:image/png;base64,' + j.image + '" style="max-width:100%; border-radius:6px;" />';
+                    imgHost.classList.remove('loading-row');
+                    imgHost.innerHTML = '';
+                    const img = document.createElement('img');
+                    img.src = 'data:image/png;base64,' + j.image;
+                    img.alt = title;
+                    img.tabIndex = 0;
+                    img.className = 'uc3-plot-img';
+                    img.onclick = function() { openUC3Lightbox(img.src, title); };
+                    img.onkeydown = function(ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openUC3Lightbox(img.src, title); } };
+                    imgHost.appendChild(img);
                 })
                 .catch(function(e) {
-                    imgHost.innerHTML = '<span style="color:#c0392b;">' + e.message + '</span>';
+                    imgHost.innerHTML = '<div class="xai-notice error">' + xaiEsc(friendlyError(e.message)) + '</div>';
                 });
+        }
+
+        function openUC3Lightbox(src, title) {
+            let lb = document.getElementById('uc3Lightbox');
+            if (!lb) {
+                lb = document.createElement('div');
+                lb.id = 'uc3Lightbox';
+                lb.className = 'lightbox';
+                lb.setAttribute('role', 'dialog');
+                lb.setAttribute('aria-modal', 'true');
+                lb.innerHTML = '<div class="lightbox-bar"><span class="lightbox-title"></span>'
+                    + '<button type="button" class="btn btn-secondary lightbox-close">Close</button></div>'
+                    + '<div class="lightbox-body"><img alt=""></div>';
+                document.body.appendChild(lb);
+                const close = function() { lb.style.display = 'none'; document.removeEventListener('keydown', lb._esc); };
+                lb._close = close;
+                lb._esc = function(ev) { if (ev.key === 'Escape') close(); };
+                lb.querySelector('.lightbox-close').onclick = close;
+                lb.onclick = function(ev) { if (ev.target === lb || ev.target.classList.contains('lightbox-body')) close(); };
+            }
+            lb.querySelector('.lightbox-title').textContent = title;
+            lb.querySelector('img').src = src;
+            lb.querySelector('img').alt = title;
+            lb.style.display = 'flex';
+            document.addEventListener('keydown', lb._esc);
+            lb.querySelector('.lightbox-close').focus();
         }
 
         function setUC3Metrics(items) {
@@ -863,10 +899,21 @@
                 host.innerHTML = '';
                 return;
             }
-            host.innerHTML = Object.keys(textObj).map(function(k) {
-                return '<details style="margin-bottom:8px;"><summary style="cursor:pointer; font-weight:600;">' + k + '</summary>'
-                    + '<pre style="white-space:pre-wrap; background:var(--surface-muted); padding:10px; border-radius:6px; font-size:0.8rem;">'
-                    + String(textObj[k] || '') + '</pre></details>';
+            const titles = {
+                summary: 'Summary',
+                overview: 'Overview',
+                nearest_stat: 'Compared with the nearest-server baseline',
+                greedy_stat: 'Compared with the greedy baseline',
+            };
+            const order = ['summary', 'overview', 'nearest_stat', 'greedy_stat'];
+            const keys = Object.keys(textObj).sort(function(a, b) {
+                const ia = order.indexOf(a), ib = order.indexOf(b);
+                return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+            });
+            host.innerHTML = keys.map(function(k) {
+                const title = titles[k] || k.replace(/_/g, ' ').replace(/^./, function(c) { return c.toUpperCase(); });
+                return '<details class="uc3-text"' + (k === 'summary' ? ' open' : '') + '><summary>' + xaiEsc(title) + '</summary>'
+                    + '<pre>' + xaiEsc(textObj[k] || '') + '</pre></details>';
             }).join('');
         }
 
@@ -918,7 +965,7 @@
             .then(function(res) {
                 hideXAISpinner();
                 if (!res.ok || res.body.error) {
-                    document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
+                    document.getElementById('uc3Results').innerHTML = '<div class="xai-notice error" style="grid-column:1/-1;">'
                         + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
                     return;
                 }
@@ -957,7 +1004,7 @@
             .then(function(res) {
                 hideXAISpinner();
                 if (!res.ok || res.body.error) {
-                    document.getElementById('uc3Results').innerHTML = '<div style="grid-column:1/-1;color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
+                    document.getElementById('uc3Results').innerHTML = '<div class="xai-notice error" style="grid-column:1/-1;">'
                         + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
                     return;
                 }
@@ -1002,7 +1049,7 @@
                 hideXAISpinner();
                 const host = document.getElementById('uc3UeResult');
                 if (!res.ok || res.body.error) {
-                    host.innerHTML = '<div style="color:#c0392b;padding:12px;background:#fdecea;border-radius:8px;">'
+                    host.innerHTML = '<div class="xai-notice error">'
                         + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
                     return;
                 }
@@ -1011,16 +1058,17 @@
                 if (result.served) {
                     const a = result.assignment || {};
                     const f = result.fragility || {};
-                    host.innerHTML = '<div style="padding:12px;background:var(--surface-muted);border-radius:8px;">'
-                        + '<div style="font-weight:700;margin-bottom:8px;">UE ' + result.ue_id + ' → S' + a.assigned_server
-                        + ' · fragility <span style="color:#c0392b;">' + (f.fragility_level || '') + '</span></div>'
-                        + '<h5>Why this server?</h5><pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.assignment || '') + '</pre>'
-                        + '<h5>How fragile?</h5><pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.fragility || '') + '</pre>'
+                    const lvl = String(f.fragility_level || '');
+                    host.innerHTML = '<div class="uc3-ue-card">'
+                        + '<div class="uc3-ue-head">UE ' + xaiEsc(result.ue_id) + ' → S' + xaiEsc(a.assigned_server)
+                        + (lvl ? '<span class="agree-badge ' + (lvl === 'CRITICAL' ? 'bad' : 'ok') + '">fragility ' + xaiEsc(lvl) + '</span>' : '') + '</div>'
+                        + '<h5 class="subhead">Why this server?</h5><pre>' + xaiEsc(text.assignment || '') + '</pre>'
+                        + '<h5 class="subhead">How fragile?</h5><pre>' + xaiEsc(text.fragility || '') + '</pre>'
                         + '</div>';
                 } else {
-                    host.innerHTML = '<div style="padding:12px;background:#fdecea;border-radius:8px;">'
-                        + '<div style="font-weight:700;margin-bottom:8px;">UE ' + result.ue_id + ' — unserved</div>'
-                        + '<pre style="white-space:pre-wrap;font-size:0.8rem;">' + (text.rejection || '') + '</pre></div>';
+                    host.innerHTML = '<div class="uc3-ue-card unserved">'
+                        + '<div class="uc3-ue-head">UE ' + xaiEsc(result.ue_id) + '<span class="agree-badge bad">unserved</span></div>'
+                        + '<pre>' + xaiEsc(text.rejection || '') + '</pre></div>';
                 }
             })
             .catch(function(e) { hideXAISpinner(); toast('UC3 UE failed: ' + friendlyError(e.message), 'error'); });

@@ -422,3 +422,24 @@ table tbody tr:hover td { background: var(--surface-muted); }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* UC3 telecom: full-width charts, enlarge on click, readable text blocks */
+.uc3-results { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.uc3-plot-card { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; background: var(--surface); }
+.uc3-plot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.uc3-plot-hint { font-size: 12px; color: var(--text-muted); }
+.uc3-plot-img { display: block; width: 100%; height: auto; border-radius: var(--radius); cursor: zoom-in; }
+.uc3-plot-img:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.uc3-text { margin-bottom: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.uc3-text summary { cursor: pointer; font-weight: 600; font-size: 13.5px; padding: 10px 12px; }
+.uc3-text pre, .uc3-ue-card pre { white-space: pre-wrap; margin: 0; padding: 10px 12px; font-size: 12.5px; line-height: 1.5; background: var(--surface-muted); border-radius: var(--radius); color: var(--text); }
+.uc3-text pre { margin: 0 12px 12px; }
+.uc3-ue-card { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.uc3-ue-card.unserved { border-color: #f6cfcf; }
+.uc3-ue-head { font-weight: 700; margin-bottom: 10px; }
+.uc3-ue-card .subhead { margin-top: 12px; }
+.lightbox { position: fixed; inset: 0; z-index: 1000; display: none; flex-direction: column; background: rgba(15, 23, 42, 0.82); }
+.lightbox-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.lightbox-title { font-weight: 600; }
+.lightbox-body { flex: 1; overflow: auto; padding: 16px; display: flex; align-items: flex-start; justify-content: center; }
+.lightbox-body img { max-width: none; width: min(100%, 2400px); height: auto; background: #fff; border-radius: var(--radius); }
