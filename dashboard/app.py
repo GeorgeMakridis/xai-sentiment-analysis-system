@@ -724,13 +724,21 @@ def _psx_collect_image_paths_from_dataset(raw: bytes, filename: str, n: int) -> 
     return images
 
 
+# Upper bound on images listed for one dataset (keeps the picker responsive).
+UC1_MAX_IMAGES = int(os.environ.get("UC1_MAX_IMAGES", "5000"))
+
+
 @app.route("/api/xai/uc1/images-from-current")
 @login_required
 def xai_uc1_images_from_current():
     """List image paths from the user's current dataset (local uploads or RustFS fetch)."""
     try:
         filename = (request.args.get("filename") or "").strip()
-        n = int(request.args.get("n", 50))
+        try:
+            n = int(request.args.get("n", UC1_MAX_IMAGES))
+        except ValueError:
+            n = UC1_MAX_IMAGES
+        n = max(1, min(n, UC1_MAX_IMAGES))
         if not filename:
             return jsonify({"images": [], "error": "No dataset filename provided"}), 400
 

@@ -460,11 +460,12 @@
                 sel.innerHTML = '<option value="">No dataset filename — select a dataset first</option>';
                 return;
             }
-            const url = '/api/xai/uc1/images-from-current?filename=' + encodeURIComponent(currentFile) + '&n=50';
+            const url = '/api/xai/uc1/images-from-current?filename=' + encodeURIComponent(currentFile);
             fetch(url).then(r => r.json()).then(data => {
                 const sel = document.getElementById('uc1ImageSelect');
                 const keep = sel.value;  // keep the user's choice when the tab is re-opened
-                sel.innerHTML = '<option value="">— choose an image —</option>';
+                const count = (data.images || []).length;
+                sel.innerHTML = '<option value="">— choose an image (' + count + ' in this dataset) —</option>';
                 (data.images || []).forEach(function(img) {
                     const opt = document.createElement('option');
                     opt.value = img.path;
