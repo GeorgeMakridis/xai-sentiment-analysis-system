@@ -510,6 +510,8 @@ def get_samples(user_id):
                 image_col = col
                 break
 
+        date_col = next((c for c in df.columns if str(c).lower() in ('date', 'datetime', 'published', 'published_at', 'timestamp', 'time')), None)
+
         # Build samples list
         samples = []
         for i, (_, row) in enumerate(df.head(n).iterrows()):
@@ -523,6 +525,12 @@ def get_samples(user_id):
             # Include asset if present
             if 'asset' in df.columns:
                 sample['asset'] = str(row['asset'])
+            # Day of the item (lets the dashboard link a headline to the market on that day)
+            if date_col:
+                try:
+                    sample['date'] = pd.to_datetime(row[date_col]).strftime('%Y-%m-%d')
+                except Exception:
+                    pass
             samples.append(sample)
 
         return jsonify({

@@ -102,6 +102,18 @@
                 .catch(err => statusElement.innerHTML = `<div class="status error">Upload failed: ${err.message}</div>`);
         }
         
+        // The Text/Images toggle counts only when the user set it; otherwise each file is judged
+        // on its own (the toggle also mirrors the previous dataset, which must not leak into the next).
+        let userPickedDataType = false;
+        document.querySelectorAll('input[name="dataType"]').forEach(r => r.addEventListener('change', () => { userPickedDataType = true; }));
+
+        function guessDataType(filename) {
+            if (userPickedDataType) return getSelectedDataType();
+            const n = String(filename || '').toLowerCase();
+            if (/mnist|_manifest\.csv$|\.(zip)$/.test(n)) return 'image';
+            return 'text';
+        }
+
         function getSelectedDataType() {
             return document.getElementById('dataTypeImage')?.checked ? 'image' : 'text';
         }
@@ -301,24 +313,60 @@
         function refreshDatasets() {
             const list = document.getElementById('datasetList');
             list.innerHTML = '<div class="list-empty">Loading…</div>';
-            fetch('/api/datasets').then(r => r.json()).then(data => {
+            // Files/folders and the telecom datasets in RustFS load side by side; telecom never blocks the list
+            const files = fetch('/api/datasets').then(r => r.json());
+            const telecom = fetch('/api/xai/uc3/datasets').then(r => r.json()).then(j => j.datasets || []).catch(() => []);
+            Promise.all([files, telecom]).then(([data, tel]) => {
                 const ds = data.datasets || [];
-                if (ds.length === 0) { list.innerHTML = '<div class="list-empty">No datasets yet. Upload one above.</div>'; return; }
+                if (ds.length === 0 && tel.length === 0) { list.innerHTML = '<div class="list-empty">No datasets yet. Upload one above.</div>'; return; }
                 list.innerHTML = '';
                 ds.forEach(d => {
-                    const el = document.createElement('div');
-                    el.className = 'dataset-item';
                     const dsType = d.dataset_type || 'file';
-                    el.onclick = (e) => { selectDataset(d.filename, d.source, dsType); document.querySelectorAll('.dataset-item').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); };
                     const kind = dsType === 'folder' ? 'Images' : (String(d.filename).split('.').pop() || 'file').toUpperCase();
-                    el.setAttribute('role', 'button');
-                    el.tabIndex = 0;
-                    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
-                    el.innerHTML = '<div class="ds-main"><div class="ds-name" title="' + xaiEsc(d.filename) + '">' + xaiEsc(d.filename) + '</div>'
-                        + '<div class="ds-meta">' + xaiEsc(kind) + ' · ' + formatBytes(d.size) + '</div></div>';
-                    list.appendChild(el);
+                    addDatasetItem(list, d.filename, kind + ' · ' + formatBytes(d.size), () => selectDataset(d.filename, d.source, dsType));
                 });
+                tel.forEach(name => addDatasetItem(list, name, 'Telecom · edge allocation', () => selectTelecomDataset(name), 'telecom'));
+                markSelectedDataset();
             }).catch(() => { list.innerHTML = '<div class="list-empty error">Could not load datasets. Try Refresh.</div>'; });
+        }
+
+        function addDatasetItem(list, name, meta, onSelect, kind) {
+            const el = document.createElement('div');
+            el.className = 'dataset-item' + (kind ? ' ds-' + kind : '');
+            el.dataset.name = name;
+            el.dataset.kind = kind || 'file';
+            el.onclick = () => { document.querySelectorAll('.dataset-item').forEach(x => x.classList.remove('selected')); el.classList.add('selected'); onSelect(); };
+            el.setAttribute('role', 'button');
+            el.tabIndex = 0;
+            el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
+            el.innerHTML = '<div class="ds-main"><div class="ds-name" title="' + xaiEsc(name) + '">' + xaiEsc(name) + '</div>'
+                + '<div class="ds-meta">' + xaiEsc(meta) + '</div></div>';
+            list.appendChild(el);
+        }
+
+        function markSelectedDataset() {
+            const sel = window.currentSelection;
+            document.querySelectorAll('.dataset-item').forEach(x => x.classList.toggle('selected',
+                !!sel && x.dataset.name === sel.name && (x.dataset.kind === 'telecom') === (sel.kind === 'telecom')));
+        }
+
+        function perSampleOpen() {
+            const ps = document.getElementById('panelPerSample');
+            return ps && ps.style.display !== 'none';
+        }
+
+        /** A telecom dataset lives in RustFS (uc3-telecom); nothing to ingest. */
+        function selectTelecomDataset(name) {
+            window.currentSelection = { kind: 'telecom', name: name };
+            uploadedData = null;
+            markSelectedDataset();
+            rememberDataset({ filename: name, source: 'telecom', datasetType: 'telecom' });
+            document.getElementById('datasetSelectStatus').innerHTML = '<div class="status success">Telecom dataset "' + xaiEsc(name) + '" selected</div>';
+            const badge = document.getElementById('dataTypeBadge'), desc = document.getElementById('contentDescription');
+            if (badge) badge.textContent = 'Telecom dataset';
+            if (desc) desc.textContent = 'Edge user allocation across every instance of ' + name + '.';
+            if (perSampleOpen()) applyUseCaseView();
+            loadTelecomOverview(name);
         }
 
         function formatBytes(n) {
@@ -332,7 +380,7 @@
         function selectDataset(filename, source, datasetType) {
             const status = document.getElementById('datasetSelectStatus');
             const inferredType = datasetType || 'file';
-            const dataType = inferredType === 'folder' ? 'image' : getSelectedDataType();
+            const dataType = inferredType === 'folder' ? 'image' : guessDataType(filename);
             status.innerHTML = '<div class="status loading">Loading ' + filename + '...</div>';
             fetch('/api/select-dataset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename, source, data_type: dataType, dataset_type: inferredType }) })
                 .then(r => r.json())
@@ -348,7 +396,11 @@
                             updateUIForDataType(ds.data_type || (inferredType === 'folder' ? 'image' : 'tabular'));
                         }
                         uploadedData = data;
+                        userPickedDataType = false;
+                        window.currentSelection = { kind: 'file', name: filename };
+                        markSelectedDataset();
                         rememberDataset({ filename, source, datasetType: inferredType });
+                        if (perSampleOpen()) applyUseCaseView();
                         loadDataStatistics();
                     }
                 })
@@ -378,7 +430,7 @@
                 + '<span class="btn-row"><button type="button" class="btn btn-primary btn-sm">Load it</button>'
                 + '<button type="button" class="btn btn-ghost btn-sm">Dismiss</button></span>';
             const [load, dismiss] = bar.querySelectorAll('button');
-            load.onclick = () => { bar.remove(); selectDataset(info.filename, info.source, info.datasetType); };
+            load.onclick = () => { bar.remove(); info.datasetType === 'telecom' ? selectTelecomDataset(info.filename) : selectDataset(info.filename, info.source, info.datasetType); };
             dismiss.onclick = () => bar.remove();
             host.prepend(bar);
         }

@@ -56,8 +56,12 @@
                 const panel = document.getElementById('panelPerSample');
                 if (panel) panel.prepend(msgDiv);
             }
-            msgDiv.innerHTML = '<div class="empty-state-title">Per-sample explanations</div><p class="empty-state-description">' + msg + '</p>'
-                + '<p class="empty-state-description">No upload is needed for <strong>Telecom · allocation</strong> or <strong>Brain-like · intrinsic</strong>.</p>';
+            msgDiv.innerHTML = '<div class="empty-state-title">Per-sample explanations</div><p class="empty-state-description">' + xaiEsc(msg) + '</p>'
+                + '<p class="empty-state-description">Image datasets open the Vision view, text and news datasets the Sentiment view, and <strong>Telecom</strong> datasets the allocation view.</p>';
+            const ctx = document.getElementById('ucContext');
+            if (ctx) ctx.style.display = 'none';
+            const badge = document.getElementById('xaiModelBadge');
+            if (badge) badge.textContent = '';
             msgDiv.style.display = 'block';
             showXAISubTabs();
         }
@@ -76,25 +80,7 @@
             });
             if (tab === 'persample') {
                 loadXAIModels();
-                showXAISubTabs();
-                if (typeof uploadedData === 'undefined' || !uploadedData) {
-                    showPerSampleMessage('Upload or select a dataset for UC1/UC2, or use UC3 with preloaded telecom instances.');
-                    switchXAITab('uc3');
-                    return;
-                }
-                const msgDiv = document.getElementById('xaiNoDataMsg');
-                if (msgDiv) msgDiv.style.display = 'none';
-                let dataType = (uploadedData.data_summary && uploadedData.data_summary.data_type) || uploadedData.data_type;
-                if (!dataType && typeof getSelectedDataType === 'function') {
-                    try { dataType = getSelectedDataType(); } catch (e) {}
-                }
-                if (dataType === 'image') {
-                    switchXAITab('uc1');
-                } else if (dataType === 'text' || dataType === 'sentiment') {
-                    switchXAITab('uc2');
-                } else {
-                    switchXAITab('uc2');
-                }
+                applyUseCaseView();
             }
         }
 
@@ -186,14 +172,20 @@
                     st.innerHTML = '<span class="dot dot-bad"></span>The intrinsic XAI service is not reachable. Check that the <code>bxai</code> container is running.';
                     return;
                 }
-                const enabled = (s.models || []).filter(m => m.enabled);
+                const enabled = (s.models || []).filter(m => m.enabled && (!BX.allowed || BX.allowed.includes(m.id)));
                 const off = (s.models || []).filter(m => !m.enabled).map(m => m.id);
                 st.innerHTML = '<span class="dot dot-ok"></span>bxai ' + bxEsc(s.version || '') + ' · model volume ' + bxEsc(s.volume_version || '—')
                     + (off.length ? ' · switched off here: ' + bxEsc(off.join(', ')) : '');
                 const sel = document.getElementById('bxModel');
                 sel.innerHTML = enabled.map(m => '<option value="' + bxEsc(m.id) + '">' + bxEsc(m.title || m.id) + '</option>').join('');
+                // One model per use case: show its name instead of a one-item picker
+                const single = enabled.length === 1;
+                sel.style.display = single ? 'none' : '';
+                document.getElementById('bxModelLabel').textContent = single ? 'Model: ' + (enabled[0].title || enabled[0].id) : 'Model';
+                BX.enabled = enabled.map(m => m.id);
+                bxRenderQuick();
                 document.getElementById('bxControls').style.display = enabled.length ? 'block' : 'none';
-                if (!enabled.length) st.innerHTML += ' · no models enabled';
+                if (!enabled.length) st.innerHTML += ' · the model for this use case is not enabled';
                 BX.loaded = true;
                 if (enabled.length) bxLoadMethods();
             }).catch(() => { st.textContent = 'Could not reach the dashboard API.'; });
@@ -311,26 +303,32 @@
         }
 
         function bxRun() {
-            if (BX.busy) return;
             const model = document.getElementById('bxModel').value;
             const m = bxCurrentMethod();
             if (!m) return;
             const body = { params: bxCollect('bxP', m.params_schema) };
             const input = bxCollect('bxIn', m.input_schema);
             if (Object.keys(input).length) body.input = input;
-            const state = document.getElementById('bxRunState');
-            const btn = document.getElementById('bxRunBtn');
-            BX.busy = true; btn.disabled = true;
+            bxRequest(model, m.id, body, document.getElementById('bxRunBtn'), document.getElementById('bxRunState'));
+        }
+
+        /** POST one explanation to bxai (via the dashboard proxy), poll if it is still computing. */
+        function bxRequest(model, method, body, btn, state) {
+            if (BX.busy) return;
+            BX.busy = true;
+            if (btn) btn.disabled = true;
             const t0 = Date.now();
-            const tick = setInterval(() => { state.textContent = 'Computing… ' + Math.round((Date.now() - t0) / 1000) + 's'; }, 500);
-            const done = (msg) => { clearInterval(tick); BX.busy = false; btn.disabled = false; state.textContent = msg || ''; };
-            fetch('/api/xai/intrinsic/' + model + '/' + m.id, {
+            const say = (m) => { if (state) state.textContent = m; };
+            const tick = setInterval(() => say('Computing… ' + Math.round((Date.now() - t0) / 1000) + 's'), 500);
+            say('Computing…');
+            const done = (msg) => { clearInterval(tick); BX.busy = false; if (btn) btn.disabled = false; say(msg || ''); };
+            fetch('/api/xai/intrinsic/' + encodeURIComponent(model) + '/' + encodeURIComponent(method), {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
             }).then(r => r.json().then(j => [r.status, j])).then(([code, j]) => {
                 if (code === 200) { done(); bxRender(j); return; }
                 if (code === 202 && j.poll) { bxPoll(j.poll, t0, done); return; }
                 done(); bxShowError(bxErr(j, 'Request failed (' + code + ')'));
-            }).catch(e => { done(); bxShowError(String(e)); });
+            }).catch(e => { done(); bxShowError(friendlyError(String(e))); });
         }
 
         function bxPoll(url, t0, done) {
@@ -376,9 +374,9 @@
                 + '<span style="padding:2px 8px; border-radius:10px; color:#fff; background:' + srcColor + ';">' + bxEsc(e.source || '') + '</span>'
                 + '<span style="color:var(--text-muted);">' + bxEsc(e.model + ' · ' + e.method) + (e.elapsed_s != null ? ' · ' + Number(e.elapsed_s).toFixed(2) + ' s' : '') + '</span>'
                 + '<span style="color:var(--text-subtle); font-family:monospace;" title="Content key: same model, method, input and params give the same key">' + bxEsc(String(e.key || '').slice(0, 12)) + '…</span></div>'
-                + '<div style="display:grid; grid-template-columns:minmax(260px, 1fr) 2fr; gap:16px; align-items:start;">'
+                + '<div class="bx-result-grid">'
                 + '<div><h4 style="margin:0 0 6px 0;">Summary</h4><table style="width:100%; border-collapse:collapse; font-size:0.85rem;">' + rows + '</table>' + checkHtml + '</div>'
-                + '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px;">' + (figs || '<span style="color:var(--text-subtle);">No figures</span>') + '</div>'
+                + '<div class="bx-figs">' + (figs || '<span style="color:var(--text-subtle);">No figures</span>') + '</div>'
                 + '</div>';
         }
 
@@ -390,16 +388,7 @@
             document.getElementById('panelUC2').style.display = tab === 'uc2' ? 'block' : 'none';
             const p3 = document.getElementById('panelUC3');
             if (p3) p3.style.display = tab === 'uc3' ? 'block' : 'none';
-            const pb = document.getElementById('panelBCPNN');
-            if (pb) pb.style.display = tab === 'bcpnn' ? 'block' : 'none';
-            if (tab === 'bcpnn' && msgDiv) msgDiv.style.display = 'none';
-            [['uc1', 'tabUC1'], ['uc2', 'tabUC2'], ['uc3', 'tabUC3'], ['bcpnn', 'tabBCPNN']].forEach(([key, id]) => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.classList.toggle('active', tab === key);
-                el.setAttribute('aria-selected', tab === key ? 'true' : 'false');
-            });
-            try { sessionStorage.setItem('xaiTab', tab); } catch (e) {}
+            if (msgDiv) msgDiv.style.display = 'none';
             const badge = document.getElementById('xaiModelBadge');
             if (badge) {
                 badge.textContent = 'Model: ' + ({
@@ -411,8 +400,7 @@
             }
             if (tab === 'uc1') loadUC1Images();
             if (tab === 'uc2') loadUC2Samples();
-            if (tab === 'uc3') loadUC3Instances();
-            if (tab === 'bcpnn') bxInit();
+            if (tab === 'uc3' && !(window.currentSelection && window.currentSelection.kind === 'telecom')) loadUC3Instances();
         }
 
         function loadXAIModels() {
@@ -450,6 +438,242 @@
         function hideXAISpinner() {
             clearInterval(_xaiSpinTimer);
             document.getElementById('xaiSpinner').style.display = 'none';
+        }
+
+        // ── One use case per dataset ─────────────────────────────────────
+        // vision: image folders / YOLO sets → YOLO saliency + BCPNN terrain (uc1)
+        // digits: MNIST → BCPNN digits (mnist)
+        // sentiment: text / news → FinBERT occlusion + LIME + BCPNN VaR (uc2)
+        // telecom: a uc3-telecom dataset picked in the sidebar → allocation explanations
+        const UC_VIEWS = {
+            vision:    { panel: 'uc1', title: 'Vision · objects', sub: 'YOLO saliency + brain-like terrain model (BCPNN)', badge: 'YOLO object detector · BCPNN terrain', bx: ['uc1'] },
+            digits:    { panel: 'uc1', title: 'Vision · digits', sub: 'Brain-like digit model (BCPNN)', badge: 'BCPNN MNIST digits', bx: ['mnist'] },
+            sentiment: { panel: 'uc2', title: 'Text · sentiment', sub: 'FinBERT occlusion and LIME + brain-like market-risk model (BCPNN)', badge: 'FinBERT sentiment · BCPNN VaR', bx: ['uc2'] },
+            telecom:   { panel: 'uc3', title: 'Telecom · allocation', sub: 'Edge user allocation: solution vs. nearest-server and greedy baselines', badge: 'Edge user allocation solver (optimisation)', bx: null },
+        };
+
+        function detectUseCase() {
+            const sel = window.currentSelection || null;
+            if (sel && sel.kind === 'telecom') return { uc: 'telecom', why: 'Telecom dataset ' + sel.name };
+            if (typeof uploadedData === 'undefined' || !uploadedData) return { uc: null, why: '' };
+            const fn = (getCurrentDatasetFilename() || (sel && sel.name) || '').toLowerCase();
+            const ds = uploadedData.data_summary || {};
+            const dataType = ds.data_type || uploadedData.data_type || '';
+            const cols = (ds.columns || []).map(c => String(c).toLowerCase());
+            if (/mnist/.test(fn) || (cols.includes('digit') && cols.includes('image_data'))) return { uc: 'digits', why: 'MNIST digits' };
+            if (getCurrentDatasetType() === 'folder') return { uc: 'vision', why: 'image folder' };
+            if (dataType === 'image') return { uc: 'vision', why: 'image data' };
+            if (dataType === 'text' || dataType === 'sentiment') return { uc: 'sentiment', why: 'text / news data' };
+            if (cols.some(c => /text|title|headline|content|sentence|review/.test(c))) return { uc: 'sentiment', why: 'a text column' };
+            return { uc: null, why: dataType || 'table' };
+        }
+
+        function applyUseCaseView() {
+            const d = detectUseCase();
+            if (!d.uc) {
+                showPerSampleMessage(d.why
+                    ? 'This dataset (' + d.why + ') has no per-sample explainer. Pick an image, text or telecom dataset.'
+                    : 'Pick a dataset in the sidebar: image, text/news or telecom.');
+                return;
+            }
+            const v = UC_VIEWS[d.uc];
+            const ctx = document.getElementById('ucContext');
+            ctx.style.display = 'flex';
+            document.getElementById('ucContextTitle').textContent = v.title;
+            document.getElementById('ucContextSub').textContent = v.sub;
+            document.getElementById('ucContextWhy').textContent = 'Chosen for: ' + d.why;
+            document.getElementById('uc1YoloBlock').style.display = d.uc === 'digits' ? 'none' : '';
+            switchXAITab(v.panel);
+            const badge = document.getElementById('xaiModelBadge');
+            if (badge) badge.textContent = 'Model: ' + v.badge;
+            if (v.bx) bxMount(v.panel === 'uc1' ? 'uc1IntrinsicSlot' : 'uc2IntrinsicSlot', v.bx);
+            if (d.uc === 'telecom') uc3UseSidebarDataset(window.currentSelection.name);
+        }
+
+        /** Place the BCPNN section inside the use-case panel and limit it to that use case's models. */
+        function bxMount(slotId, allowed) {
+            const sec = document.getElementById('panelBCPNN');
+            const slot = document.getElementById(slotId);
+            if (!sec || !slot) return;
+            if (sec.parentNode !== slot) slot.appendChild(sec);
+            sec.style.display = 'block';
+            const key = allowed.join(',');
+            if (BX.allowedKey !== key) {
+                BX.allowed = allowed;
+                BX.allowedKey = key;
+                BX.loaded = false;
+                document.getElementById('bxResult').innerHTML = '';
+            }
+            bxInit();
+            bxRenderQuick();
+        }
+
+        /** The one-click explanation that ties BCPNN to what is selected in this use case. */
+        function bxRenderQuick() {
+            const host = document.getElementById('bxQuick');
+            if (!host) return;
+            const ok = BX.status && BX.status.available && (BX.enabled || []).length;
+            const has = (id) => (BX.enabled || []).includes(id);
+            if (!ok) { host.innerHTML = ''; return; }
+            if (has('uc1')) {
+                host.innerHTML = '<button class="btn btn-primary" id="bxQuickBtn" onclick="runUC1Brainlike()">Explain the selected image with BCPNN</button>'
+                    + '<span id="bxQuickState" class="bx-quick-state"></span>'
+                    + '<p class="bx-quick-note">Splits the image into 64 × 64 tiles and reads the terrain model\'s own evidence for each tile.</p>';
+            } else if (has('mnist')) {
+                host.innerHTML = '<label class="field-label" for="bxDigitId">Test digit</label>'
+                    + '<div class="bx-quick-row"><input type="number" id="bxDigitId" class="form-control" min="0" value="0" style="width:110px;" oninput="bxDigitPreview()">'
+                    + '<button class="btn btn-primary" id="bxQuickBtn" onclick="runDigitEvidence()">Explain this digit</button>'
+                    + '<span id="bxQuickState" class="bx-quick-state"></span></div>'
+                    + '<div id="bxDigitPreview" class="bx-digit-preview"></div>'
+                    + '<p class="bx-quick-note">Shows which pixels the BCPNN digit model counted as evidence for each class.</p>';
+                bxDigitPreview();
+            } else if (has('uc2')) {
+                host.innerHTML = '<div id="bxVarLink"></div>';
+                bxUpdateVarLink();
+            } else host.innerHTML = '';
+        }
+
+        function bxQuickTarget() {
+            return [document.getElementById('bxQuickBtn'), document.getElementById('bxQuickState')];
+        }
+
+        /** UC1: send the image shown above to the BCPNN terrain model (whole_image). */
+        function runUC1Brainlike() {
+            const img = document.querySelector('#uc1ImageBox img');
+            if (!img || !img.complete || !img.naturalWidth) { toast('Select an image first.', 'warning'); return; }
+            const c = document.createElement('canvas');
+            c.width = img.naturalWidth; c.height = img.naturalHeight;
+            c.getContext('2d').drawImage(img, 0, 0);
+            const b64 = c.toDataURL('image/png').split(',')[1];
+            const [btn, st] = bxQuickTarget();
+            document.getElementById('panelBCPNN').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            bxRequest('uc1', 'whole_image', { input: { png_base64: b64 }, params: {} }, btn, st);
+        }
+
+        function bxDigitPreview() {
+            const id = parseInt((document.getElementById('bxDigitId') || {}).value, 10);
+            const box = document.getElementById('bxDigitPreview');
+            if (!box) return;
+            box.innerHTML = isNaN(id) ? '' : '<img src="/api/xai/intrinsic/mnist/inputs/image/' + id + '/png" alt="digit ' + id + '" onerror="this.remove()">';
+        }
+
+        function runDigitEvidence() {
+            const id = parseInt(document.getElementById('bxDigitId').value, 10);
+            if (isNaN(id)) return;
+            const [btn, st] = bxQuickTarget();
+            bxRequest('mnist', 'class_evidence', { input: { id: id }, params: {} }, btn, st);
+        }
+
+        /** UC2: link the headline's stock and day to the BCPNN Value-at-Risk model. */
+        const BX_TICKERS = { list: null, loading: false };
+        function bxUpdateVarLink() {
+            const host = document.getElementById('bxVarLink');
+            if (!host) return;
+            if (!BX_TICKERS.list || !BX_TICKERS.list.length) {
+                host.innerHTML = '<p class="bx-quick-note" style="margin-top:0;">Loading the stocks the model knows…</p>';
+                if (BX_TICKERS.loading) return;
+                BX_TICKERS.loading = true;
+                fetch('/api/xai/intrinsic/uc2/inputs?limit=500').then(r => r.json()).then(j => {
+                    BX_TICKERS.list = (j.items || []).map(i => i.ticker);
+                    BX_TICKERS.last = (j.dates || [])[1] || '';
+                }).catch(() => {}).finally(() => {
+                    BX_TICKERS.loading = false;
+                    if (BX_TICKERS.list && BX_TICKERS.list.length) bxUpdateVarLink();
+                    else { const h = document.getElementById('bxVarLink'); if (h) h.innerHTML = '<div class="xai-notice warning">Could not load the stock list from the BCPNN service.</div>'; }
+                });
+                return;
+            }
+            const idx = parseInt((document.getElementById('uc2SampleIdx') || {}).value, 10) || 0;
+            const s = xaiSamples[idx] || {};
+            const asset = String(s.asset || '').toUpperCase().trim();
+            const known = asset && BX_TICKERS.list.includes(asset);
+            const opts = BX_TICKERS.list.map(t => '<option' + (t === (known ? asset : 'AAPL') ? ' selected' : '') + '>' + xaiEsc(t) + '</option>').join('');
+            const day = s.date || BX_TICKERS.last || '';
+            host.innerHTML = '<p class="bx-quick-note" style="margin-top:0;">'
+                + (known ? 'This headline is about <strong>' + xaiEsc(asset) + '</strong>. ' : (asset ? '<strong>' + xaiEsc(asset) + '</strong> is not among the model\'s ' + BX_TICKERS.list.length + ' stocks; pick one. ' : 'Pick a stock. '))
+                + 'The BCPNN model forecasts the next day\'s 95 % Value-at-Risk from the last 252 trading days and splits it into one push per day.</p>'
+                + '<div class="bx-quick-row"><div><label class="field-label" for="bxVarTicker">Stock</label><select id="bxVarTicker" class="form-control">' + opts + '</select></div>'
+                + '<div><label class="field-label" for="bxVarEnd">Window ends</label><input type="date" id="bxVarEnd" class="form-control" value="' + xaiEsc(day) + '"' + (BX_TICKERS.last ? ' max="' + xaiEsc(BX_TICKERS.last) + '"' : '') + '></div>'
+                + '<button class="btn btn-primary" id="bxQuickBtn" onclick="runVarWindow()">Explain market risk</button><span id="bxQuickState" class="bx-quick-state"></span></div>'
+                + (s.date && BX_TICKERS.last && s.date > BX_TICKERS.last ? '<p class="bx-quick-note">Prices in the model end on ' + xaiEsc(BX_TICKERS.last) + ', so the last available window is used.</p>' : '');
+        }
+
+        function runVarWindow() {
+            const tsel = document.getElementById('bxVarTicker');
+            const ticker = tsel && tsel.value;
+            if (!ticker) { toast('Pick a stock first.', 'warning'); return; }
+            const end = document.getElementById('bxVarEnd').value;
+            const input = { ticker: ticker };
+            if (end) input.end = end;
+            const [btn, st] = bxQuickTarget();
+            bxRequest('uc2', 'explain_window', { input: input, params: {} }, btn, st);
+        }
+
+        // ── Telecom picked in the sidebar ──
+        function uc3UseSidebarDataset(name) {
+            const sel = document.getElementById('uc3DatasetSelect');
+            const field = sel.closest('div');
+            if (field) field.style.display = 'none';   // chosen in the sidebar
+            if (sel.value === name && document.getElementById('uc3InstanceSelect').options.length > 1) return;
+            sel.innerHTML = '<option value="' + xaiEsc(name) + '">' + xaiEsc(name) + '</option>';
+            sel.value = name;
+            document.getElementById('uc3Results').innerHTML = '';
+            document.getElementById('uc3Text').innerHTML = '';
+            document.getElementById('uc3Metrics').style.display = 'none';
+            document.getElementById('uc3UeSection').style.display = 'none';
+            document.getElementById('uc3Meta').textContent = '';
+            onUC3DatasetChange();
+        }
+
+        /** Dataset analysis tab for a telecom dataset: the across-instance overview. */
+        function loadTelecomOverview(name) {
+            const container = document.getElementById('resultsContainer');
+            container.innerHTML = '<div class="loading-row" role="status" style="grid-column:1/-1;"><span class="spinner" aria-hidden="true"></span>Analysing every instance of ' + xaiEsc(name) + '…</div>'
+                + Array.from({ length: 2 }, () => '<div class="skeleton-card"><div class="skeleton skeleton-image"></div><div class="skeleton skeleton-title"></div></div>').join('');
+            fetch('/api/xai/uc3/global', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset_ref: uc3DatasetRef(name) }) })
+                .then(r => r.json().then(j => [r.ok, j]))
+                .then(([ok, j]) => {
+                    if (!ok || j.error) { container.innerHTML = '<div class="xai-notice error" style="grid-column:1/-1;">' + xaiEsc(friendlyError(j.error || j.detail || 'Failed')) + '</div>'; return; }
+                    const r = j.result || {};
+                    const n = (r.nearest_stat && r.nearest_stat.average) || {};
+                    const g = (r.greedy_stat && r.greedy_stat.average) || {};
+                    const pct = (v) => v != null ? v.toFixed(1) + '%' : '—';
+                    const stats = document.getElementById('summaryStats');
+                    if (stats) stats.style.display = 'none';
+                    container.innerHTML = '<div class="telecom-kpis" style="grid-column:1/-1;">' + [
+                        ['Instances', r.n_instances], ['Users served (avg)', pct(n.pct_served)], ['On nearest server (avg)', pct(n.pct_nearest)],
+                        ['Critical (avg)', pct(n.pct_critical)], ['Greedy match (avg)', pct(g.pct_matching)]
+                    ].map(([k, v]) => '<div class="stat-card"><h4>' + xaiEsc(k) + '</h4><div class="stat-value">' + xaiEsc(v == null ? '—' : v) + '</div></div>').join('') + '</div>';
+                    const plots = r.plots || {};
+                    const take = {
+                        nearest_stat: 'How many users each instance serves, and how many sit on their nearest server.',
+                        greedy_stat: 'How often a simple greedy assignment would have picked the same server.',
+                    };
+                    [['nearest_stat', 'Compared with the nearest-server baseline'], ['greedy_stat', 'Compared with the greedy baseline']].forEach(([k, title]) => {
+                        if (!plots[k]) return;
+                        const card = document.createElement('div');
+                        card.className = 'result-card';
+                        card.style.gridColumn = '1 / -1';
+                        card.innerHTML = '<div class="loading-row">Loading chart…</div><h4>' + xaiEsc(title) + '</h4><p class="plot-takeaway">' + xaiEsc(take[k]) + '</p>';
+                        container.appendChild(card);
+                        fetch('/api/xai/uc3/plot?ref=' + encodeURIComponent(plots[k])).then(x => x.json()).then(p => {
+                            const slot = card.querySelector('.loading-row');
+                            if (p.error) { slot.outerHTML = '<div class="xai-notice error">' + xaiEsc(friendlyError(p.error)) + '</div>'; return; }
+                            const src = 'data:image/png;base64,' + p.image;
+                            const img = document.createElement('img');
+                            img.src = src; img.alt = title; img.tabIndex = 0; img.style.cursor = 'zoom-in'; img.title = 'Click to enlarge';
+                            img.onclick = () => openUC3Lightbox(src, title);
+                            img.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openUC3Lightbox(src, title); } };
+                            slot.replaceWith(img);
+                        });
+                    });
+                    const tip = document.createElement('div');
+                    tip.className = 'xai-notice info';
+                    tip.style.gridColumn = '1 / -1';
+                    tip.innerHTML = 'To see why single users went to their server, open <strong>Per-sample explanations</strong>.';
+                    container.appendChild(tip);
+                })
+                .catch(e => { container.innerHTML = '<div class="xai-notice error" style="grid-column:1/-1;">' + xaiEsc(friendlyError(e.message)) + '</div>'; });
         }
 
         // ── UC1 ──
@@ -630,6 +854,7 @@
             document.getElementById('uc2OcclusionResult').innerHTML = '';
             document.getElementById('uc2LimeResult').innerHTML = '';
             document.getElementById('uc2PredBar').style.display = 'none';
+            bxUpdateVarLink();
         }
 
         function runUC2Predict() {

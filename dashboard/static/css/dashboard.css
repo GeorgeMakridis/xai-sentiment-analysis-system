@@ -443,3 +443,38 @@ table tbody tr:hover td { background: var(--surface-muted); }
 .lightbox-title { font-weight: 600; }
 .lightbox-body { flex: 1; overflow: auto; padding: 16px; display: flex; align-items: flex-start; justify-content: center; }
 .lightbox-body img { max-width: none; width: min(100%, 2400px); height: auto; background: #fff; border-radius: var(--radius); }
+
+/* One use case per dataset: context header */
+.uc-context { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin: 4px 0 16px; border: 1px solid var(--border); border-left: 3px solid var(--primary); border-radius: var(--radius); background: var(--surface); }
+.uc-context-main { display: flex; flex-direction: column; gap: 2px; }
+.uc-context-title { font-weight: 600; font-size: 15px; color: var(--text); }
+.uc-context-sub { font-size: 13px; color: var(--text-muted); }
+.uc-context-why { font-size: 12px; color: var(--text-muted); background: var(--surface-muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; }
+
+/* BCPNN section inside a use case */
+.intrinsic-slot:empty { display: none; }
+.intrinsic-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+.intrinsic-title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.intrinsic-intro { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); max-width: 80ch; }
+.bx-quick { margin-bottom: 12px; }
+.bx-quick:empty { display: none; }
+.bx-quick-row { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.bx-quick-row .form-control { min-width: 140px; }
+.bx-quick-state { font-size: 12.5px; color: var(--text-muted); margin-left: 8px; align-self: center; }
+.bx-quick-note { font-size: 12.5px; color: var(--text-muted); margin: 8px 0 0; }
+.bx-digit-preview img { width: 84px; height: 84px; image-rendering: pixelated; margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius); }
+.bx-more { margin-bottom: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.bx-more > summary { cursor: pointer; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+.bx-more[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.bx-more > #bxStatus, .bx-more > #bxControls { margin-left: 12px; margin-right: 12px; }
+
+/* Telecom datasets in the sidebar and their overview */
+.dataset-item.ds-telecom .ds-meta { color: var(--primary); }
+.telecom-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+@media (max-width: 768px) { .uc-context { padding: 10px 12px; } }
+
+/* BCPNN result: summary + figures, stacks on narrow screens */
+.bx-result-grid { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 16px; align-items: start; }
+.bx-result-grid > * { min-width: 0; }
+.bx-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+@media (max-width: 900px) { .bx-result-grid { grid-template-columns: 1fr; } }

@@ -166,20 +166,18 @@
                     <select id="xaiModelSelect" style="display:none;" aria-hidden="true"><option value="">Loading models...</option></select>
                 </div>
 
-                <!-- UC tabs (hidden when data type is clearly text vs image) -->
-                <div id="xaiSubTabRow" class="xai-tabs" role="tablist" aria-label="Explanation use case">
-                    <button id="tabUC1" onclick="switchXAITab('uc1')" class="xai-tab" role="tab" aria-selected="false" title="UC1 · YOLO object detection, occlusion saliency">
-                        <span class="xai-tab-title">Vision · objects</span><span class="xai-tab-sub">UC1 · YOLO · saliency</span></button>
-                    <button id="tabUC2" onclick="switchXAITab('uc2')" class="xai-tab" role="tab" aria-selected="false" title="UC2 · FinBERT news sentiment, occlusion and LIME">
-                        <span class="xai-tab-title">Text · sentiment</span><span class="xai-tab-sub">UC2 · FinBERT · occlusion, LIME</span></button>
-                    <button id="tabUC3" onclick="switchXAITab('uc3')" class="xai-tab" role="tab" aria-selected="false" title="UC3 · edge user allocation solutions">
-                        <span class="xai-tab-title">Telecom · allocation</span><span class="xai-tab-sub">UC3 · edge user assignment</span></button>
-                    <button id="tabBCPNN" onclick="switchXAITab('bcpnn')" class="xai-tab" role="tab" aria-selected="false" title="Intrinsic explanations read from inside the BCPNN models (NERION methods, served by bxai)">
-                        <span class="xai-tab-title">Brain-like · intrinsic</span><span class="xai-tab-sub">BCPNN · terrain, digits, VaR</span></button>
+                <!-- One use case per dataset: chosen from the selected dataset (see applyUseCaseView) -->
+                <div id="ucContext" class="uc-context" style="display:none;">
+                    <div class="uc-context-main">
+                        <span id="ucContextTitle" class="uc-context-title"></span>
+                        <span id="ucContextSub" class="uc-context-sub"></span>
+                    </div>
+                    <span id="ucContextWhy" class="uc-context-why"></span>
                 </div>
 
                 <!-- ── UC1 Panel ── -->
                 <div id="panelUC1" style="display:none;">
+                  <div id="uc1YoloBlock">
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                         <div>
                             <label class="field-label">Select Image</label>
@@ -233,6 +231,8 @@
                             <div id="uc1StorageRef" style="margin-top:4px; font-size:0.75rem; color:var(--text-muted);"></div>
                         </div>
                     </div>
+                  </div>
+                  <div id="uc1IntrinsicSlot" class="intrinsic-slot"></div>
                 </div>
 
                 <!-- ── UC2 Panel ── -->
@@ -276,20 +276,24 @@
                         <div id="uc2OcclusionResult"></div>
                         <div id="uc2LimeResult"></div>
                     </div>
+                    <div id="uc2IntrinsicSlot" class="intrinsic-slot"></div>
                 </div>
 
                 <!-- ── BCPNN Intrinsic Panel (NERION methods via bxai-backend) ── -->
-                <div id="panelBCPNN" style="display:none;">
-                    <p style="font-size:0.85rem; color:var(--text-muted); margin:0 0 12px 0;">
-                        <strong>Intrinsic</strong> explanations are read from inside the BCPNN models (weights, minicolumn
-                        activity, evidence per input), not approximated from outside like saliency, occlusion or LIME.
-                        Methods by NERION / KTH, served by the <code>bxai</code> service.
-                    </p>
+                <div id="panelBCPNN" class="intrinsic-section" style="display:none;">
+                    <div class="intrinsic-head">
+                        <h3 class="intrinsic-title">Brain-like explanation <span class="chip">BCPNN · intrinsic</span></h3>
+                        <p class="intrinsic-intro">Read from inside the brain-like BCPNN model (weights, minicolumn activity, evidence per input),
+                            not approximated from outside like saliency, occlusion or LIME. Methods by NERION / KTH, served by <code>bxai</code>.</p>
+                    </div>
+                    <div id="bxQuick" class="bx-quick"></div>
                     <div id="bxStatus" style="font-size:0.8rem; margin-bottom:12px; padding:8px 12px; border-radius:6px; background:#f1f5f9; color:var(--text-muted);">Checking service…</div>
+                    <details id="bxMore" class="bx-more">
+                    <summary>All BCPNN methods for this model <span class="muted">(receptive fields, reliability, precomputed cases)</span></summary>
                     <div id="bxControls" style="display:none;">
                         <div style="display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:12px; margin-bottom:8px;">
                             <div>
-                                <label class="field-label">Model</label>
+                                <label class="field-label" id="bxModelLabel">Model</label>
                                 <select id="bxModel" onchange="bxLoadMethods()" class="form-control"></select>
                             </div>
                             <div>
@@ -312,6 +316,7 @@
                             <div id="bxPreview" style="display:flex; align-items:center; justify-content:center; min-height:120px; border:1px dashed var(--border); border-radius:8px; background:#fff; color:#aaa; font-size:0.8rem;">No input preview</div>
                         </div>
                     </div>
+                    </details>
                     <div id="bxResult"></div>
                 </div>
 

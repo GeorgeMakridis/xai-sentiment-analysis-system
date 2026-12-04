@@ -148,10 +148,17 @@ class IntrinsicProxyTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         html = r.get_data(as_text=True)
         self.assertIn('id="panelBCPNN"', html)
+        # One use case per dataset: no tab row; BCPNN mounts inside UC1 / UC2
+        self.assertIn('id="ucContext"', html)
+        self.assertIn('id="uc1IntrinsicSlot"', html)
+        self.assertIn('id="uc2IntrinsicSlot"', html)
+        self.assertNotIn('id="tabBCPNN"', html)
         self.assertIn("js/per-sample.js?v=", html)
         js = self.client().get("/static/js/per-sample.js")
         self.assertEqual(js.status_code, 200)
-        self.assertIn("function bxInit()", js.get_data(as_text=True))
+        src = js.get_data(as_text=True)
+        self.assertIn("function bxInit()", src)
+        self.assertIn("function applyUseCaseView()", src)
         js.close()
 
     def test_listed_file_with_leading_underscore_resolves(self):
