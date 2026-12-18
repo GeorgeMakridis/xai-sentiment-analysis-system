@@ -525,3 +525,11 @@ table tbody tr:hover td { background: var(--surface-muted); }
 .neutral-target .pos { background: rgb(var(--neutral)); }
 .neutral-target .neg { background: var(--primary); }
 @media (max-width: 900px) { .method-grid { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+.computing::before {
+    content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px;
+    border: 2px solid var(--border-strong); border-top-color: var(--primary); border-radius: 50%;
+    animation: spin .8s linear infinite;
+}
+#exportState:not(:empty) { margin-block: var(--space); }
+#uc1DetTable { overflow-x: auto; }

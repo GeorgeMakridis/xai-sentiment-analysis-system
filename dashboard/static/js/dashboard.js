@@ -8,13 +8,14 @@
             // Phones: start with upload / data-type collapsed so the results are visible first
             if (window.matchMedia('(max-width: 768px)').matches) {
                 document.querySelectorAll('.sidebar-section').forEach((sec, i) => {
-                    if (i < 2) sec.classList.add('collapsed');
+                    if (i < 2) toggleSection(sec.querySelector('h3'));
                 });
             }
             offerLastDataset();
         });
         
         let uploadedData = null;
+        let selectionRequest = 0;
         
         function setupFileUpload(inputId, uploadAreaId, statusId, endpoint) {
             const input = document.getElementById(inputId);
@@ -29,9 +30,13 @@
                 if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; uploadFile(e.dataTransfer.files[0], endpoint, status); }
             });
             area.addEventListener('click', () => input.click());
+            area.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); }
+            });
         }
         
         function uploadImageFolder(files, zipFile, statusElement) {
+            const controls = statusElement.closest('.sidebar-section').querySelectorAll('button, input');
             const formData = new FormData();
             if (zipFile) {
                 formData.append('zip_file', zipFile);
@@ -47,10 +52,11 @@
                 return;
             }
             statusElement.innerHTML = '<div class="status loading"><span class="spinner spinner-inline" aria-hidden="true"></span>Uploading image folder...</div>';
+            controls.forEach(el => el.disabled = true);
             fetch('/api/upload-image-dataset', { method: 'POST', body: formData })
                 .then(r => r.json())
                 .then(data => {
-                    if (data.error) statusElement.innerHTML = `<div class="status error">${data.error}</div>`;
+                    if (data.error) throw new Error(data.error);
                     else {
                         statusElement.innerHTML = `<div class="status success">${data.message}</div>`;
                         if (data.data_summary) {
@@ -66,18 +72,21 @@
                         refreshDatasets();
                     }
                 })
-                .catch(err => statusElement.innerHTML = `<div class="status error">Upload failed: ${err.message}</div>`);
+                .catch(err => showRetry(statusElement.id, 'Upload failed. ' + friendlyError(err.message), () => uploadImageFolder(files, zipFile, statusElement)))
+                .finally(() => controls.forEach(el => el.disabled = false));
         }
 
         function uploadFile(file, endpoint, statusElement) {
+            const controls = statusElement.closest('.sidebar-section').querySelectorAll('button, input');
             const formData = new FormData();
             formData.append('file', file);
             formData.append('data_type', getSelectedDataType());
             statusElement.innerHTML = '<div class="status loading"><span class="spinner spinner-inline" aria-hidden="true"></span>Uploading and processing...</div>';
+            controls.forEach(el => el.disabled = true);
             fetch(endpoint, { method: 'POST', body: formData })
                 .then(r => r.json())
                 .then(data => {
-                    if (data.error) statusElement.innerHTML = `<div class="status error">${data.error}</div>`;
+                    if (data.error) throw new Error(data.error);
                     else {
                         statusElement.innerHTML = `<div class="status success">${data.message}</div>`;
                         if (data.data_summary) {
@@ -99,7 +108,8 @@
                         uploadedData = data;
                     }
                 })
-                .catch(err => statusElement.innerHTML = `<div class="status error">Upload failed: ${err.message}</div>`);
+                .catch(err => showRetry(statusElement.id, 'Upload failed. ' + friendlyError(err.message), () => uploadFile(file, endpoint, statusElement)))
+                .finally(() => controls.forEach(el => el.disabled = false));
         }
         
         // The Text/Images toggle counts only when the user set it; otherwise each file is judged
@@ -119,18 +129,22 @@
         }
         
         function loadDataStatistics() {
+            const request = selectionRequest;
             const container = document.getElementById('resultsContainer');
             container.innerHTML = '<div class="loading-row" role="status"><span class="spinner" aria-hidden="true"></span>Building the analysis…</div>'
                 + Array.from({ length: 3 }, () => '<div class="skeleton-card"><div class="skeleton skeleton-image"></div><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-text"></div><div class="skeleton skeleton-text short"></div></div>').join('');
             fetch('/api/data-statistics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: 'admin' }) })
                 .then(r => r.json())
                 .then(data => {
-                    if (data.error) container.innerHTML = `<div style="text-align: center; padding: 20px; color: #dc2626;">Error: ${data.error}</div>`;
+                    if (request !== selectionRequest) return;
+                    if (data.error) throw new Error(data.error);
                     else { if (data.data_type) updateUIForDataType(data.data_type); displayDataStatistics(data); }
                 })
-                .catch(err => container.innerHTML = `<div style="text-align: center; padding: 20px; color: #dc2626;">Error: ${err.message}</div>`);
+                .catch(err => {
+                    if (request === selectionRequest) showRetry(container.id, friendlyError(err.message), loadDataStatistics);
+                });
         }
-        
+
         function displayDataStatistics(data) {
             const container = document.getElementById('resultsContainer');
             container.innerHTML = '';
@@ -388,6 +402,8 @@
 
         /** A telecom dataset lives in RustFS (uc3-telecom); nothing to ingest. */
         function selectTelecomDataset(name) {
+            selectionRequest++;
+            document.getElementById('datasetSelectStatus').replaceChildren();
             window.currentSelection = { kind: 'telecom', name: name };
             uploadedData = null;
             markSelectedDataset();
@@ -409,14 +425,17 @@
         }
         
         function selectDataset(filename, source, datasetType) {
+            const request = ++selectionRequest;
+            const retry = () => selectDataset(filename, source, datasetType);
             const status = document.getElementById('datasetSelectStatus');
             const inferredType = datasetType || 'file';
             const dataType = inferredType === 'folder' ? 'image' : guessDataType(filename);
-            status.innerHTML = '<div class="status loading">Loading ' + filename + '...</div>';
+            status.innerHTML = '<div class="status loading">Loading ' + xaiEsc(filename) + '...</div>';
             fetch('/api/select-dataset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename, source, data_type: dataType, dataset_type: inferredType }) })
                 .then(r => r.json())
                 .then(data => {
-                    if (data.error) status.innerHTML = '<div class="status error">' + data.error + '</div>';
+                    if (request !== selectionRequest) return;
+                    if (data.error) showRetry(status.id, friendlyError(data.error), retry);
                     else {
                         status.innerHTML = '<div class="status success">' + data.message + '</div>';
                         if (data.data_summary) {
@@ -435,7 +454,9 @@
                         loadDataStatistics();
                     }
                 })
-                .catch(err => status.innerHTML = '<div class="status error">Failed: ' + xaiEsc(friendlyError(err.message)) + '</div>');
+                .catch(err => {
+                    if (request === selectionRequest) showRetry(status.id, friendlyError(err.message), retry);
+                });
         }
 
         // ── Remember the last dataset per user (browser only), offer to continue ──

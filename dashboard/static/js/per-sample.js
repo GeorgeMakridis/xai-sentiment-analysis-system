@@ -117,6 +117,8 @@
             if (/401|Not authenticated/i.test(s)) return 'Your session has expired. Please sign in again.';
             if (/timed? ?out|504/i.test(s)) return 'This took too long to finish. Please try again (or use a smaller setting).';
             if (/Failed to fetch|NetworkError|503|unavailable/i.test(s)) return 'The analysis service is not reachable right now. Please try again in a moment.';
+            if (/traceback|[{}<>]|\n\s*at |unexpected token|\[object Object\]/i.test(s) || s.length > 300)
+                return 'The service returned an unreadable response. Please try again.';
             return s.replace(/^Error:\s*/, '') || 'Something went wrong.';
         }
 
@@ -318,7 +320,16 @@
             BX.busy = true;
             if (btn) btn.disabled = true;
             const t0 = Date.now();
-            const say = (m) => { if (state) state.textContent = m; };
+            const say = m => {
+                if (!state) return;
+                state.textContent = m;
+                state.classList.toggle('computing', Boolean(m));
+            };
+            const selection = window.currentSelection;
+            const sample = document.getElementById('uc2SampleIdx').value;
+            BX.isCurrent = () => selection === window.currentSelection &&
+                (model !== 'uc2' || sample === document.getElementById('uc2SampleIdx').value);
+            BX.retry = () => document.getElementById(btn.id)?.click();
             const waiting = method === 'explain_window' ? 'Estimating risk. The first run can take ~45 s. ' : 'Computing… ';
             if (state) state.setAttribute('role', 'status');
             const tick = setInterval(() => say(waiting + Math.round((Date.now() - t0) / 1000) + 's'), 500);
@@ -327,7 +338,7 @@
             fetch('/api/xai/intrinsic/' + encodeURIComponent(model) + '/' + encodeURIComponent(method), {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
             }).then(r => r.json().then(j => [r.status, j])).then(([code, j]) => {
-                if (code === 200) { done(); bxRender(j); return; }
+                if (code === 200) { done(); if (BX.isCurrent()) bxRender(j); return; }
                 if (code === 202 && j.poll) { bxPoll(j.poll, t0, done); return; }
                 done(); bxShowError(bxErr(j, 'Request failed (' + code + ')'));
             }).catch(e => { done(); bxShowError(friendlyError(String(e))); });
@@ -335,14 +346,14 @@
 
         function bxPoll(url, t0, done) {
             fetch(url).then(r => r.json().then(j => [r.status, j])).then(([code, j]) => {
-                if (code === 200) { done(); bxRender(j); return; }
+                if (code === 200) { done(); if (BX.isCurrent()) bxRender(j); return; }
                 if ((code === 202 || code === 404) && Date.now() - t0 < 180000) { setTimeout(() => bxPoll(url, t0, done), 2000); return; }
                 done(); bxShowError(bxErr(j, 'Timed out waiting for the explanation'));
             }).catch(e => { done(); bxShowError(String(e)); });
         }
 
         function bxShowError(msg) {
-            document.getElementById('bxResult').innerHTML = '<div class="xai-notice error">' + bxEsc(msg) + '</div>';
+            if (BX.isCurrent()) showRetry('bxResult', friendlyError(msg), BX.retry);
         }
 
         function bxFmt(v) {
@@ -643,12 +654,14 @@
 
         /** Dataset analysis tab for a telecom dataset: the across-instance overview. */
         function loadTelecomOverview(name) {
+            const selection = window.currentSelection;
             const container = document.getElementById('resultsContainer');
             container.innerHTML = '<div class="loading-row" role="status" style="grid-column:1/-1;"><span class="spinner" aria-hidden="true"></span>Analysing every instance of ' + xaiEsc(name) + '…</div>'
                 + Array.from({ length: 2 }, () => '<div class="skeleton-card"><div class="skeleton skeleton-image"></div><div class="skeleton skeleton-title"></div></div>').join('');
             fetch('/api/xai/uc3/global', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataset_ref: uc3DatasetRef(name) }) })
                 .then(r => r.json().then(j => [r.ok, j]))
                 .then(([ok, j]) => {
+                    if (selection !== window.currentSelection) return;
                     if (!ok || j.error) { container.innerHTML = '<div class="xai-notice error" style="grid-column:1/-1;">' + xaiEsc(friendlyError(j.error || j.detail || 'Failed')) + '</div>'; return; }
                     const r = j.result || {};
                     const n = (r.nearest_stat && r.nearest_stat.average) || {};
@@ -689,7 +702,9 @@
                     tip.innerHTML = 'To see why single users went to their server, open <strong>Per-sample explanations</strong>.';
                     container.appendChild(tip);
                 })
-                .catch(e => { container.innerHTML = '<div class="xai-notice error" style="grid-column:1/-1;">' + xaiEsc(friendlyError(e.message)) + '</div>'; });
+                .catch(e => {
+                    if (selection === window.currentSelection) showRetry('resultsContainer', friendlyError(e.message), () => loadTelecomOverview(name));
+                });
         }
 
         // ── UC1 ──
@@ -760,10 +775,13 @@
         function runUC1Predict() {
             const ref = getUC1ImageRef();
             if (!ref) return toast('Select an image first', 'warning');
+            const selection = window.currentSelection;
             showXAISpinner('Running object detection...');
             fetch('/api/xai/uc1/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({image_ref: ref}) })
                 .then(r => r.json()).then(data => {
                     hideXAISpinner();
+                if (selection !== window.currentSelection) return;
+                    if (data.error) throw new Error(data.error);
                     const dets = (data.detections || [[]])[0];
                     if (!dets.length) {
                         document.getElementById('uc1DetTable').innerHTML = '<div class="xai-notice warning">No objects detected in this image, so there is nothing to explain. Try another image.</div>';
@@ -776,7 +794,7 @@
                     dets.forEach((d, i) => {
                         html += '<tr class="det-row' + (i === cur ? ' selected' : '') + '" data-idx="' + i + '" tabindex="0">'
                             + '<td style="padding:4px; text-align:center;">' + i + '</td><td>' + xaiEsc(d.class_name) + '</td>'
-                            + '<td>' + (d.confidence * 100).toFixed(0) + '%</td>'
+                            + '<td>' + (d.confidence * 100).toFixed(1) + '%</td>'
                             + '<td style="color:var(--text-muted);">' + d.bbox.map(v => v.toFixed(2)).join(', ') + '</td></tr>';
                     });
                     html += '</table>';
@@ -790,13 +808,17 @@
                         row.onclick = pick;
                         row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
                     });
-                }).catch(e => { hideXAISpinner(); toast('Prediction failed: ' + friendlyError(e.message), 'error'); });
+                }).catch(e => {
+                hideXAISpinner();
+                if (selection === window.currentSelection) showRetry('uc1DetTable', friendlyError(e.message, ''), runUC1Predict);
+            });
         }
 
         function runUC1Saliency() {
             const ref = getUC1ImageRef();
             if (!ref) return toast('Select an image first', 'warning');
             const ps = document.getElementById('uc1PatchStride').value.split(',');
+            const selection = window.currentSelection;
             showXAISpinner('Computing saliency (may take 30s+)...');
             fetch('/api/xai/uc1/saliency', {
                 method:'POST', headers:{'Content-Type':'application/json'},
@@ -809,23 +831,32 @@
                 })
             }).then(r => r.json()).then(data => {
                 hideXAISpinner();
-                if (data.error) { document.getElementById('uc1SaliencyBox').innerHTML = '<div class="xai-notice warning">' + xaiEsc(friendlyError(data.error, 'saliency')) + '</div>'; return; }
+                if (selection !== window.currentSelection) return;
+                if (data.error) throw new Error(data.error);
                 document.getElementById('uc1SaliencyBox').innerHTML = '<img src="data:image/png;base64,' + data.result + '" style="max-width:100%; max-height:400px;">';
                 const refEl = document.getElementById('uc1StorageRef');
                 refEl.textContent = data.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
                 refEl.title = data.storage_ref || '';
-            }).catch(e => { hideXAISpinner(); toast('Saliency failed: ' + friendlyError(e.message, 'saliency'), 'error'); });
+            }).catch(e => {
+                hideXAISpinner();
+                if (selection === window.currentSelection) showRetry('uc1SaliencyBox', friendlyError(e.message, 'saliency'), runUC1Saliency);
+            });
         }
 
         // ── UC2 ──
+        let sampleRequest = 0;
         function loadUC2Samples() {
+            const request = ++sampleRequest;
+            xaiTextRef = '';
+            xaiSamples = [];
+            loadUC2Sample(0);
+            for (const id of ['uc2Meta', 'uc2TrueLabel', 'exportState']) document.getElementById(id).replaceChildren();
+            document.getElementById('uc2TextBox').innerHTML = '<span class="spinner spinner-inline"></span>Loading articles…';
             fetch('/api/xai/persample/samples?n=500')
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    if (data.error) {
-                        document.getElementById('uc2TextBox').textContent = data.error;
-                        return;
-                    }
+                    if (request !== sampleRequest) return;
+                    if (data.error) throw new Error(data.error);
                     xaiSamples = data.samples || [];
                     var maxIdx = Math.max(0, xaiSamples.length - 1);
                     document.getElementById('uc2MaxLabel').textContent = maxIdx;
@@ -838,20 +869,23 @@
                     }
                 })
                 .catch(function(err) {
-                    document.getElementById('uc2TextBox').textContent = 'Failed to load samples. Make sure data is uploaded and ingested first.';
+                    if (request === sampleRequest) showRetry('uc2TextBox', 'Failed to load samples. ' + friendlyError(err.message), loadUC2Samples);
                 });
         }
 
         function exportForXAI() {
+            const request = sampleRequest;
+            const state = document.getElementById('exportState');
+            state.innerHTML = '<span class="spinner spinner-inline"></span>Preparing the CSV for word explanations…';
             fetch('/api/xai/persample/export-csv', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' })
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    if (data.text_ref) {
-                        xaiTextRef = data.text_ref;
-                        console.log('XAI export ready:', xaiTextRef);
-                    }
+                    if (request !== sampleRequest) return;
+                    if (!data.text_ref) throw new Error('Export failed');
+                    xaiTextRef = data.text_ref;
+                    state.replaceChildren();
                 })
-                .catch(function(err) { console.warn('Export for XAI failed:', err); });
+                .catch(function(err) { if (request === sampleRequest) showRetry('exportState', 'CSV export failed. Word explanations need the export.', exportForXAI); });
         }
 
         function loadUC2Sample(idx) {
@@ -876,7 +910,7 @@
             bxUpdateVarLink();
         }
 
-        function sentimentError(id, message, retry) {
+        function showRetry(id, message, retry) {
             const notice = document.createElement('div');
             notice.className = 'xai-notice error';
             notice.setAttribute('role', 'alert');
@@ -933,7 +967,7 @@
                 }).catch(() => {
                 hideXAISpinner();
                 if (sample === xaiSamples[document.getElementById('uc2SampleIdx').value])
-                    sentimentError('uc2PredictionError', 'Prediction is unavailable for this sample. Please try again.', runUC2Predict);
+                    showRetry('uc2PredictionError', 'Prediction is unavailable for this sample. Please try again.', runUC2Predict);
             });
         }
 
@@ -1001,7 +1035,7 @@
             .catch(() => {
                 hideXAISpinner();
                 if (sample === xaiSamples[document.getElementById('uc2SampleIdx').value])
-                    sentimentError('uc2OcclusionResult', 'Occlusion is unavailable for this sample. Please try again.', runUC2Occlusion);
+                    showRetry('uc2OcclusionResult', 'Occlusion is unavailable for this sample. Please try again.', runUC2Occlusion);
             });
         }
 
@@ -1032,7 +1066,7 @@
             .catch(() => {
                 hideXAISpinner();
                 if (sample === xaiSamples[document.getElementById('uc2SampleIdx').value])
-                    sentimentError('uc2LimeResult', 'LIME is unavailable for this sample. Please try again.', runUC2Lime);
+                    showRetry('uc2LimeResult', 'LIME is unavailable for this sample. Please try again.', runUC2Lime);
             });
         }
 
@@ -1238,6 +1272,7 @@
             const dataset = document.getElementById('uc3DatasetSelect').value;
             if (!dataset) return toast('Select a dataset first.', 'warning');
             document.getElementById('uc3UeSection').style.display = 'none';
+            const selection = window.currentSelection;
             showXAISpinner('Analysing every instance of the dataset…');
             fetch('/api/xai/uc3/global', {
                 method: 'POST',
@@ -1247,11 +1282,8 @@
             .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
             .then(function(res) {
                 hideXAISpinner();
-                if (!res.ok || res.body.error) {
-                    document.getElementById('uc3Results').innerHTML = '<div class="xai-notice error" style="grid-column:1/-1;">'
-                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
-                    return;
-                }
+                if (selection !== window.currentSelection) return;
+                if (!res.ok || res.body.error) throw new Error(res.body.error || res.body.detail || 'Analysis failed');
                 const result = res.body.result || {};
                 const n = result.nearest_stat && result.nearest_stat.average || {};
                 const g = result.greedy_stat && result.greedy_stat.average || {};
@@ -1270,13 +1302,17 @@
                 renderUC3TextBlocks(result.text);
                 document.getElementById('uc3Meta').textContent = res.body.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
             })
-            .catch(function(e) { hideXAISpinner(); toast('UC3 global failed: ' + friendlyError(e.message), 'error'); });
+            .catch(e => {
+                hideXAISpinner();
+                if (selection === window.currentSelection) showRetry('uc3Results', friendlyError(e.message, ''), runUC3Global);
+            });
         }
 
         function runUC3Instance() {
             const dataset = document.getElementById('uc3DatasetSelect').value;
             const instance = document.getElementById('uc3InstanceSelect').value;
             if (!dataset || !instance) return toast('Select a dataset and instance.', 'warning');
+            const selection = window.currentSelection;
             showXAISpinner('Analysing instance…');
             fetch('/api/xai/uc3/instance', {
                 method: 'POST',
@@ -1286,11 +1322,8 @@
             .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
             .then(function(res) {
                 hideXAISpinner();
-                if (!res.ok || res.body.error) {
-                    document.getElementById('uc3Results').innerHTML = '<div class="xai-notice error" style="grid-column:1/-1;">'
-                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
-                    return;
-                }
+                if (selection !== window.currentSelection) return;
+                if (!res.ok || res.body.error) throw new Error(res.body.error || res.body.detail || 'Analysis failed');
                 const result = res.body.result || {};
                 const summary = result.summary || {};
                 const solution = (result.overview && result.overview.solution) || {};
@@ -1313,7 +1346,10 @@
                 document.getElementById('uc3Meta').textContent = res.body.storage_ref ? '✓ Saved to the shared EXTRA-BRAIN storage' : '';
                 setupUC3UePicker(result);
             })
-            .catch(function(e) { hideXAISpinner(); toast('UC3 instance failed: ' + friendlyError(e.message), 'error'); });
+            .catch(e => {
+                hideXAISpinner();
+                if (selection === window.currentSelection) showRetry('uc3Results', friendlyError(e.message, ''), runUC3Instance);
+            });
         }
 
         function runUC3Ue() {
@@ -1321,6 +1357,7 @@
             const instance = document.getElementById('uc3InstanceSelect').value;
             const ueId = parseInt(document.getElementById('uc3UeSelect').value, 10);
             if (!dataset || !instance || isNaN(ueId)) return toast('Select dataset, instance and UE.', 'warning');
+            const selection = window.currentSelection;
             showXAISpinner('Explaining UE ' + ueId + '…');
             fetch('/api/xai/uc3/ue', {
                 method: 'POST',
@@ -1330,12 +1367,9 @@
             .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
             .then(function(res) {
                 hideXAISpinner();
+                if (selection !== window.currentSelection) return;
                 const host = document.getElementById('uc3UeResult');
-                if (!res.ok || res.body.error) {
-                    host.innerHTML = '<div class="xai-notice error">'
-                        + xaiEsc(friendlyError(res.body.error || res.body.detail || 'Failed')) + '</div>';
-                    return;
-                }
+                if (!res.ok || res.body.error) throw new Error(res.body.error || res.body.detail || 'Analysis failed');
                 const result = res.body.result || {};
                 const text = result.text || {};
                 if (result.served) {
@@ -1354,5 +1388,8 @@
                         + '<pre>' + xaiEsc(text.rejection || '') + '</pre></div>';
                 }
             })
-            .catch(function(e) { hideXAISpinner(); toast('UC3 UE failed: ' + friendlyError(e.message), 'error'); });
+            .catch(e => {
+                hideXAISpinner();
+                if (selection === window.currentSelection) showRetry('uc3UeResult', friendlyError(e.message, ''), runUC3Ue);
+            });
         }
