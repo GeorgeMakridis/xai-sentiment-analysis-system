@@ -142,16 +142,21 @@
                 </div>
                 <div class="stats-grid">
                     <div class="stat-card"><h4>Shape</h4><div class="stat-value" id="dataShape">-</div><div class="stat-change">Rows × Columns</div></div>
-                    <div class="stat-card"><h4>Charts</h4><div class="stat-value" id="totalViz">0</div><div class="stat-change">In this analysis</div></div>
-                    <div class="stat-card"><h4>Size</h4><div class="stat-value" id="memoryUsage">-</div><div class="stat-change">In memory</div></div>
-                    <div class="stat-card" id="avgTextLengthCard" style="display: none;"><h4>Average text length</h4><div class="stat-value" id="avgTextLength">-</div><div class="stat-change">Characters</div></div>
-                    <div class="stat-card" id="sentimentAvgCard" style="display: none;"><h4>Average sentiment</h4><div class="stat-value" id="sentimentAvg">-</div><div class="stat-change" id="sentimentRange">Range</div></div>
                     <div class="stat-card" id="uniqueAssetsCard" style="display: none;"><h4>Assets</h4><div class="stat-value" id="uniqueAssets">-</div><div class="stat-change">Unique</div></div>
-                    <div class="stat-card"><h4>Columns</h4><div class="stat-value" id="totalColumns">-</div><div class="stat-change">Features</div></div>
-                    <div class="stat-card" id="numericColumnsCard"><h4>Numeric columns</h4><div class="stat-value" id="numericColumns">-</div><div class="stat-change">Count</div></div>
-                    <div class="stat-card" id="categoricalColumnsCard"><h4>Categorical columns</h4><div class="stat-value" id="categoricalColumns">-</div><div class="stat-change">Count</div></div>
-                    <div class="stat-card" id="missingValuesCard"><h4>Missing values</h4><div class="stat-value" id="missingValues">-</div><div class="stat-change">Total</div></div>
+                    <div class="stat-card" id="sentimentAvgCard" style="display: none;"><h4>Average sentiment</h4><div class="stat-value" id="sentimentAvg">-</div><div class="stat-change" id="sentimentRange">Mean score</div></div>
+                    <div class="stat-card" id="avgTextLengthCard" style="display: none;"><h4>Average text length</h4><div class="stat-value" id="avgTextLength">-</div><div class="stat-change">Characters</div></div>
+                    <div class="stat-card"><h4>Charts</h4><div class="stat-value" id="totalViz">0</div><div class="stat-change">In this analysis</div></div>
                 </div>
+                <details id="datasetDetails">
+                    <summary>Dataset details</summary>
+                    <div class="stats-grid">
+                        <div class="stat-card"><h4>Size</h4><div class="stat-value" id="memoryUsage">-</div><div class="stat-change">In memory</div></div>
+                        <div class="stat-card"><h4>Columns</h4><div class="stat-value" id="totalColumns">-</div><div class="stat-change">Features</div></div>
+                        <div class="stat-card" id="numericColumnsCard"><h4>Numeric columns</h4><div class="stat-value" id="numericColumns">-</div><div class="stat-change">Count</div></div>
+                        <div class="stat-card" id="categoricalColumnsCard"><h4>Categorical columns</h4><div class="stat-value" id="categoricalColumns">-</div><div class="stat-change">Count</div></div>
+                        <div class="stat-card" id="missingValuesCard"><h4>Missing values</h4><div class="stat-value" id="missingValues">-</div><div class="stat-change">Total</div></div>
+                    </div>
+                </details>
             </div>
             
             <button type="button" id="plotCount" hidden onclick="switchMainTab('explore')"></button>

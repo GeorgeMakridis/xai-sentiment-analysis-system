@@ -137,6 +137,9 @@
             document.getElementById('datasetName').textContent = window.currentSelection.name;
             document.querySelectorAll('#summaryStats .stat-value').forEach(el => el.textContent = '—');
             document.getElementById('summaryStats').style.display = 'none';
+            document.getElementById('datasetDetails').open = false;
+            document.getElementById('resultsContainer').replaceChildren();
+            document.getElementById('plotCount').hidden = true;
             document.getElementById('plotFilters').replaceChildren();
             document.getElementById('plotPicker').replaceChildren();
             document.getElementById('mainTabExplore').disabled = true;
@@ -164,12 +167,13 @@
                         }
                     });
                     picker.disabled = picker.options.length < 3;
+                    if (picker.disabled && picker.options.length === 2) picker.selectedIndex = 1;
                     updatePlotVisibility();
                 };
                 filters.append(button);
             }
-            filters.firstElementChild?.click();
-            updatePlotVisibility();
+            if (filters.firstElementChild) filters.firstElementChild.click();
+            else updatePlotVisibility();
         }
 
         function updatePlotVisibility() {
@@ -191,6 +195,8 @@
 
         function useUploadedDataset(data) {
             selectionRequest++;
+            // Upload is an overview action. Entering UC2 would export a CSV.
+            switchMainTab('bulk');
             uploadedData = data;
             window.currentSelection = { kind: 'file', name: getCurrentDatasetFilename() };
             markSelectedDataset();
@@ -281,7 +287,13 @@
                 const s = data.overview_stats;
 
                 if (s.avg_text_length !== undefined) { document.getElementById('avgTextLength').textContent = s.avg_text_length; document.getElementById('avgTextLengthCard').style.display = 'block'; }
-                if (Number.isFinite(s.sentiment_avg)) { document.getElementById('sentimentAvg').textContent = s.sentiment_avg.toFixed(3); document.getElementById('sentimentAvgCard').style.display = 'block'; }
+                if (Number.isFinite(s.sentiment_avg)) {
+                    document.getElementById('sentimentAvg').textContent =
+                        (s.sentiment_avg > 0 ? '+' : '') + s.sentiment_avg.toFixed(3);
+                    document.getElementById('sentimentRange').textContent =
+                        [s.sentiment_min, s.sentiment_max].every(Number.isFinite)
+                            ? s.sentiment_min.toFixed(2) + ' to ' + s.sentiment_max.toFixed(2) : 'Mean score';
+                }
                 if (s.unique_assets !== undefined) { document.getElementById('uniqueAssets').textContent = s.unique_assets; document.getElementById('uniqueAssetsCard').style.display = 'block'; }
             }
             if (uploadedData?.data_summary) {
@@ -292,6 +304,8 @@
                 if (ds.missing_values) { const t = Object.values(ds.missing_values).reduce((a,v)=>a+(parseInt(v)||0),0); document.getElementById('missingValues').textContent = t.toLocaleString(); document.getElementById('missingValuesCard').style.display = 'block'; }
             }
             if (data.data_type) updateUIForDataType(data.data_type);
+            document.getElementById('datasetDetails').hidden = ![...document.querySelectorAll('#datasetDetails .stat-value')]
+                .some(v => !['-', '', '—'].includes(v.textContent.trim()));
             // Hide KPI cards that have nothing to show for this kind of data
             document.querySelectorAll('#summaryStats .stat-card').forEach(card => {
                 const v = card.querySelector('.stat-value');

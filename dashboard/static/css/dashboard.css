@@ -579,3 +579,23 @@ table tbody tr:hover td { background: var(--surface-muted); }
     .sample-controls .btn { font-size: 12px; padding-inline: 8px; }
     #methodSwitch button { padding-inline: 7px; gap: 3px; }
 }
+
+#datasetDetails { margin-top: 12px; }
+#datasetDetails summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: 13px; }
+#datasetDetails[open] summary { margin-bottom: 12px; }
+#summaryStats .stats-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+#plotPicker:disabled { color: var(--text); opacity: 1; }
+@media (max-width: 768px) {
+    #summaryStats .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-card { padding: 12px; overflow-wrap: anywhere; }
+}
+
+/* Keep the same parts of each explanation aligned across a comparison. */
+@media (min-width: 901px) {
+    .method-grid.compare > .story-card {
+        display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0;
+        align-items: start;
+    }
+    .method-grid.compare .btn-block { grid-row: 4; }
+    .method-grid.compare [aria-live] { grid-row: 5; }
+}
