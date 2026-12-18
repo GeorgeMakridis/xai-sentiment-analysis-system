@@ -237,45 +237,52 @@
 
                 <!-- ── UC2 Panel ── -->
                 <div id="panelUC2" style="display:none;">
-                    <div style="display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:16px;">
-                        <div>
-                            <label class="field-label">Sample Index</label>
-                            <input type="range" id="uc2SampleIdx" min="0" max="19" value="0" oninput="loadUC2Sample(this.value)" style="width:100%;">
+                    <section class="story-card">
+                        <h3><span class="step-num">1</span><label for="uc2SampleIdx">Choose a sample</label></h3>
+                        <input type="range" id="uc2SampleIdx" min="0" max="19" value="0" oninput="loadUC2Sample(this.value)" style="width:100%;">
                             <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted);"><span>0</span><label style="display:flex; align-items:center; gap:6px;">Sample <input type="number" id="uc2IdxInput" class="form-control" min="0" value="0" style="width:80px; padding:2px 6px;" onchange="loadUC2Sample(this.value)"></label><span id="uc2MaxLabel">19</span></div>
-                        </div>
-                        <div style="display:flex; gap:8px; align-items:end;">
-                            <button onclick="runUC2Predict()" class="btn btn-secondary" title="Run FinBERT and compare with the dataset label">Predict</button>
-                        </div>
-                    </div>
-                    <div id="uc2TextBox" style="padding:12px; background:var(--surface-muted); border:1px solid var(--border); border-radius:var(--radius); margin-bottom:12px; font-size:0.9rem; min-height:60px; white-space:pre-wrap;"></div>
-                    <div id="uc2TrueLabel" style="font-size:0.8rem; margin-bottom:12px; color:var(--text-muted);"></div>
-                    <!-- Model prediction -->
-                    <div id="uc2PredBar" style="display:none; margin-bottom:16px;">
-                        <h4 class="subhead">Model Prediction</h4>
-                        <div style="display:flex; gap:16px;">
-                            <div style="flex:1; text-align:center;"><div style="font-size:0.75rem; color:var(--text-muted);">Positive</div><div id="uc2PosScore" style="font-size:1.2rem; font-weight:700; color:#27ae60;">-</div></div>
-                            <div style="flex:1; text-align:center;"><div style="font-size:0.75rem; color:var(--text-muted);">Negative</div><div id="uc2NegScore" style="font-size:1.2rem; font-weight:700; color:#e74c3c;">-</div></div>
-                            <div style="flex:1; text-align:center;"><div style="font-size:0.75rem; color:var(--text-muted);">Neutral</div><div id="uc2NeuScore" style="font-size:1.2rem; font-weight:700; color:#3498db;">-</div></div>
-                        </div>
-                    </div>
-                    <!-- XAI controls -->
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
-                        <div>
-                            <button onclick="runUC2Occlusion()" class="btn btn-secondary btn-block" title="Hide each word in turn and measure how the prediction changes">Run occlusion</button>
-                        </div>
-                        <div>
-                            <div style="display:flex; gap:8px; margin-bottom:6px;">
-                                <div style="flex:1;"><label class="field-label">Features</label><input type="number" id="uc2LimeFeatures" value="10" min="3" max="20" class="form-control"></div>
-                                <div style="flex:1;"><label class="field-label">Samples</label><input type="number" id="uc2LimeSamples" value="100" min="50" max="500" step="50" class="form-control"></div>
+                    </section>
+                    <section class="story-card">
+                        <h3><span class="step-num">2</span>Article</h3>
+                        <header id="uc2Meta" class="story-meta"></header>
+                        <div id="uc2TextBox" aria-live="polite">Loading article…</div>
+                        <div id="uc2TrueLabel"></div>
+                    </section>
+                    <section class="story-card">
+                        <h3><span class="step-num">3</span>FinBERT prediction</h3>
+                        <p>Compare the model’s most likely sentiment with the dataset label.</p>
+                        <button onclick="runUC2Predict()" class="btn btn-primary">Predict</button>
+                        <div id="uc2PredBar" style="display:none" aria-live="polite">
+                            <label for="uc2Confidence" id="uc2ConfidenceLabel">Confidence</label>
+                            <progress id="uc2Confidence" max="1"></progress>
+                            <div class="class-scores">
+                                <div>Positive <strong id="uc2PosScore"></strong></div>
+                                <div>Neutral <strong id="uc2NeuScore"></strong></div>
+                                <div>Negative <strong id="uc2NegScore"></strong></div>
                             </div>
-                            <button onclick="runUC2Lime()" class="btn btn-primary btn-block" title="Perturb the text many times and fit a local model of FinBERT">Run LIME</button>
                         </div>
+                        <div id="uc2PredictionError"></div>
+                    </section>
+                    <h3 class="story-heading"><span class="step-num">4</span>Which words mattered?</h3>
+                    <div class="method-grid">
+                        <section class="story-card">
+                            <h4>Occlusion</h4>
+                            <p>Hide one word at a time to see how much the prediction changes.</p>
+                            <button onclick="runUC2Occlusion()" class="btn btn-secondary btn-block">Run occlusion</button>
+                            <div id="uc2OcclusionResult" aria-live="polite"></div>
+                        </section>
+                        <section class="story-card">
+                            <h4>LIME</h4>
+                            <p>Compare variations of the article to estimate each word’s influence on this prediction.</p>
+                            <div style="display:flex; gap:8px; margin-bottom:6px;">
+                                <div style="flex:1;"><label class="field-label" for="uc2LimeFeatures">Features</label><input type="number" id="uc2LimeFeatures" value="10" min="3" max="20" class="form-control"></div>
+                                <div style="flex:1;"><label class="field-label" for="uc2LimeSamples">Samples</label><input type="number" id="uc2LimeSamples" value="100" min="50" max="500" step="50" class="form-control"></div>
+                            </div>
+                            <button onclick="runUC2Lime()" class="btn btn-secondary btn-block">Run LIME</button>
+                            <div id="uc2LimeResult" aria-live="polite"></div>
+                        </section>
                     </div>
-                    <!-- XAI results side by side -->
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-                        <div id="uc2OcclusionResult"></div>
-                        <div id="uc2LimeResult"></div>
-                    </div>
+                    <h3 class="story-heading"><span class="step-num">5</span>Market risk for this asset</h3>
                     <div id="uc2IntrinsicSlot" class="intrinsic-slot"></div>
                 </div>
 

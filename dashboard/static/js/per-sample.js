@@ -319,8 +319,10 @@
             if (btn) btn.disabled = true;
             const t0 = Date.now();
             const say = (m) => { if (state) state.textContent = m; };
-            const tick = setInterval(() => say('Computing… ' + Math.round((Date.now() - t0) / 1000) + 's'), 500);
-            say('Computing…');
+            const waiting = method === 'explain_window' ? 'Estimating risk. The first run can take ~45 s. ' : 'Computing… ';
+            if (state) state.setAttribute('role', 'status');
+            const tick = setInterval(() => say(waiting + Math.round((Date.now() - t0) / 1000) + 's'), 500);
+            say(waiting);
             const done = (msg) => { clearInterval(tick); BX.busy = false; if (btn) btn.disabled = false; say(msg || ''); };
             fetch('/api/xai/intrinsic/' + encodeURIComponent(model) + '/' + encodeURIComponent(method), {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
@@ -369,7 +371,12 @@
             const figs = Object.entries(e.figures || {}).map(([name, url]) =>
                 '<figure style="margin:0;"><figcaption style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); margin-bottom:4px;">' + bxEsc(name.replace(/_/g, ' ')) + '</figcaption>'
                 + '<a href="' + url + '" target="_blank" rel="noopener"><img src="' + url + '" alt="' + bxEsc(name) + '" style="width:100%; border:1px solid var(--border); border-radius:6px; background:#fff;"></a></figure>').join('');
-            document.getElementById('bxResult').innerHTML =
+            const summary = e.summary || {};
+            const comparison = [summary.var95, summary.var95_no_evidence].every(Number.isFinite)
+                ? '<div class="risk-pair">' + [summary.var95, summary.var95_no_evidence].map((v, i) =>
+                    '<div>95% VaR · ' + (i ? 'Without evidence' : 'With evidence') +
+                    '<strong>' + (v * 100).toFixed(1) + '%</strong></div>').join('') + '</div>' : '';
+            document.getElementById('bxResult').innerHTML = comparison +
                 '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:0.8rem;">'
                 + '<span style="padding:2px 8px; border-radius:10px; color:#fff; background:' + srcColor + ';">' + bxEsc(e.source || '') + '</span>'
                 + '<span style="color:var(--text-muted);">' + bxEsc(e.model + ' · ' + e.method) + (e.elapsed_s != null ? ' · ' + Number(e.elapsed_s).toFixed(2) + ' s' : '') + '</span>'
@@ -422,6 +429,10 @@
         // Floating progress pill (always visible, with elapsed time) for long XAI runs
         let _xaiSpinTimer = null;
         function showXAISpinner(msg) {
+            document.querySelectorAll('#panelPerSample button[onclick^="runUC"]:enabled').forEach(button => {
+                button.dataset.running = 'true';
+                button.disabled = true;
+            });
             const el = document.getElementById('xaiSpinner');
             const label = (msg || 'Working…').replace(/\.\.\.$/, '…');
             const t0 = Date.now();
@@ -436,6 +447,10 @@
             el.style.display = 'flex';
         }
         function hideXAISpinner() {
+            document.querySelectorAll('button[data-running]').forEach(button => {
+                delete button.dataset.running;
+                button.disabled = false;
+            });
             clearInterval(_xaiSpinTimer);
             document.getElementById('xaiSpinner').style.display = 'none';
         }
@@ -589,9 +604,10 @@
             const known = asset && BX_TICKERS.list.includes(asset);
             const opts = BX_TICKERS.list.map(t => '<option' + (t === (known ? asset : 'AAPL') ? ' selected' : '') + '>' + xaiEsc(t) + '</option>').join('');
             const day = s.date || BX_TICKERS.last || '';
-            host.innerHTML = '<p class="bx-quick-note" style="margin-top:0;">'
+            host.innerHTML = '<div class="story-meta">' + [asset, s.date].filter(Boolean).map(v =>
+                '<span class="chip">' + xaiEsc(v) + '</span>').join('') + '</div><p class="bx-quick-note">'
                 + (known ? 'This headline is about <strong>' + xaiEsc(asset) + '</strong>. ' : (asset ? '<strong>' + xaiEsc(asset) + '</strong> is not among the model\'s ' + BX_TICKERS.list.length + ' stocks; pick one. ' : 'Pick a stock. '))
-                + 'The BCPNN model forecasts the next day\'s 95 % Value-at-Risk from the last 252 trading days and splits it into one push per day.</p>'
+                + 'BCPNN uses 252 trading days of returns to estimate next-day 95% VaR. Each day contributes to the estimate.</p>'
                 + '<div class="bx-quick-row"><div><label class="field-label" for="bxVarTicker">Stock</label><select id="bxVarTicker" class="form-control">' + opts + '</select></div>'
                 + '<div><label class="field-label" for="bxVarEnd">Window ends</label><input type="date" id="bxVarEnd" class="form-control" value="' + xaiEsc(day) + '"' + (BX_TICKERS.last ? ' max="' + xaiEsc(BX_TICKERS.last) + '"' : '') + '></div>'
                 + '<button class="btn btn-primary" id="bxQuickBtn" onclick="runVarWindow()">Explain market risk</button><span id="bxQuickState" class="bx-quick-state"></span></div>'
@@ -847,82 +863,116 @@
                 var s = xaiSamples[idx];
                 document.getElementById('uc2TextBox').textContent = s.text || '(empty)';
                 var parsed = parseSentimentLabel(s.sentiment);
-                var asset = s.asset ? ' · Asset: ' + xaiEsc(s.asset) : '';
+                document.getElementById('uc2Meta').innerHTML = [s.asset, s.date, s.source].filter(Boolean)
+                    .map(v => '<span class="chip">' + xaiEsc(v) + '</span>').join('');
                 document.getElementById('uc2TrueLabel').innerHTML = '<strong>Dataset label:</strong> '
-                    + (parsed ? xaiEsc(parsed.text) : '<em>none</em>') + asset;
+                    + (parsed ? xaiEsc(parsed.text) : '<em>none</em>');
             }
             document.getElementById('uc2OcclusionResult').innerHTML = '';
             document.getElementById('uc2LimeResult').innerHTML = '';
             document.getElementById('uc2PredBar').style.display = 'none';
+            document.getElementById('uc2PredictionError').replaceChildren();
+            document.getElementById('bxResult').replaceChildren();
             bxUpdateVarLink();
+        }
+
+        function sentimentError(id, message, retry) {
+            const notice = document.createElement('div');
+            notice.className = 'xai-notice error';
+            notice.setAttribute('role', 'alert');
+            notice.textContent = message + ' ';
+            const button = document.createElement('button');
+            button.className = 'btn btn-secondary btn-sm';
+            button.textContent = 'Retry';
+            button.onclick = retry;
+            notice.append(button);
+            document.getElementById(id).replaceChildren(notice);
         }
 
         function runUC2Predict() {
             const idx = parseInt(document.getElementById('uc2SampleIdx').value);
             if (idx >= xaiSamples.length) return;
             const text = xaiSamples[idx].text;
+            const sample = xaiSamples[idx];
+            document.getElementById('uc2PredictionError').replaceChildren();
             showXAISpinner('Running FinBERT prediction...');
             fetch('/api/xai/uc2/predict', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text}) })
                 .then(r => r.json()).then(data => {
                     hideXAISpinner();
-                    const p = (data.predictions || [{}])[0];
-                    document.getElementById('uc2PosScore').textContent = (p.positive || 0).toFixed(3);
-                    document.getElementById('uc2NegScore').textContent = (p.negative || 0).toFixed(3);
-                    document.getElementById('uc2NeuScore').textContent = (p.neutral || 0).toFixed(3);
+                    if (sample !== xaiSamples[document.getElementById('uc2SampleIdx').value]) return;
+                    const p = data.predictions?.[0];
+                    if (!p || data.error) throw new Error('Missing prediction');
+                    document.getElementById('uc2PosScore').textContent = ((p.positive || 0) * 100).toFixed(1) + '%';
+                    document.getElementById('uc2NegScore').textContent = ((p.negative || 0) * 100).toFixed(1) + '%';
+                    document.getElementById('uc2NeuScore').textContent = ((p.neutral || 0) * 100).toFixed(1) + '%';
                     // Compare the model's top class with the dataset label
                     const scores = { positive: p.positive || 0, negative: p.negative || 0, neutral: p.neutral || 0 };
                     const predCls = Object.keys(scores).reduce((a, b) => scores[a] >= scores[b] ? a : b);
                     const label = parseSentimentLabel(xaiSamples[idx].sentiment);
                     const bar = document.getElementById('uc2PredBar');
+                    const confidence = document.getElementById('uc2Confidence');
+                    confidence.value = scores[predCls];
+                    confidence.className = predCls;
+                    document.getElementById('uc2ConfidenceLabel').textContent = 'Confidence · ' + predCls + ' · ' + (scores[predCls] * 100).toFixed(1) + '%';
                     let badge = document.getElementById('uc2AgreeBadge');
                     if (!badge) {
                         badge = document.createElement('div');
                         badge.id = 'uc2AgreeBadge';
-                        badge.style.cssText = 'margin-top:8px; font-size:0.8rem; color:#374151;';
                         bar.appendChild(badge);
                     }
                     if (label && label.cls) {
                         const agree = label.cls === predCls;
-                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(0) + '%)'
+                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(1) + '%)'
                             + '<span class="agree-badge ' + (agree ? 'ok' : 'bad') + '">'
                             + (agree ? '✓ agrees with label' : '✗ disagrees with label (' + label.cls + ')') + '</span>'
                             + (agree ? '' : '<div style="margin-top:4px; color:var(--text-muted);">Worth explaining: occlusion and LIME below show which words pushed the model away from the label.</div>');
                     } else {
-                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(0) + '%)';
+                        badge.innerHTML = 'FinBERT predicts <strong>' + predCls + '</strong> (' + (scores[predCls] * 100).toFixed(1) + '%)';
                     }
                     bar.style.display = 'block';
-                }).catch(e => { hideXAISpinner(); toast('Prediction failed: ' + friendlyError(e.message), 'error'); });
+                }).catch(() => {
+                hideXAISpinner();
+                if (sample === xaiSamples[document.getElementById('uc2SampleIdx').value])
+                    sentimentError('uc2PredictionError', 'Prediction is unavailable for this sample. Please try again.', runUC2Predict);
+            });
         }
 
         function renderWordScores(container, wordScores, title, text) {
             // Theme colours (chart_theme.POSITIVE / NEGATIVE); text stays in ink colours.
-            const POS = '0,131,0', NEG = '227,73,72';
+            // The API returns contributions to the winning class, not polarity.
+            const negative = /negative$/i.test(title);
+            const neutral = /neutral$/i.test(title);
+            const POS = neutral ? 'var(--neutral)' : 'var(--positive)', NEG = neutral ? 'var(--primary-rgb)' : 'var(--negative)';
+            const direction = score => negative ? -score : score;
             const maxScore = Math.max(...wordScores.map(w => Math.abs(w.importance)), 0.001);
-            const wordMap = {};
+            const wordMap = Object.create(null);
             wordScores.forEach(w => { wordMap[w.word] = w.importance; });
             const words = wordScores[0] && wordScores[0].index !== undefined
                 ? wordScores.slice().sort((a, b) => a.index - b.index).map(w => w.word)
                 : text.split(' ');
             const spans = words.map(word => {
-                const score = wordMap[word] || 0;
+                const score = direction(wordMap[word] || 0);
                 // Capped at 0.35 so dark text stays readable on the strongest tint
                 const a = (0.08 + 0.27 * Math.min(1, Math.abs(score) / maxScore)).toFixed(2);
                 const bg = score > 0 ? 'rgba(' + POS + ',' + a + ')' : score < 0 ? 'rgba(' + NEG + ',' + a + ')' : 'transparent';
-                return '<span class="xai-word" style="background:' + bg + ';" title="' + score.toFixed(4) + '">' + xaiEsc(word) + '</span>';
+                return '<span class="xai-word" style="background:' + bg + ';" title="' + direction(score).toFixed(4) + '">' + xaiEsc(word) + '</span>';
             }).join(' ');
 
             const top15 = wordScores.slice().sort((a, b) => Math.abs(b.importance) - Math.abs(a.importance)).slice(0, 15);
             const bars = top15.map(w => {
                 const pct = (Math.abs(w.importance) / maxScore * 100).toFixed(1);
-                const cls = w.importance >= 0 ? 'pos' : 'neg';
+                const cls = direction(w.importance) >= 0 ? 'pos' : 'neg';
                 return '<div class="ws-row"><span class="ws-word" title="' + xaiEsc(w.word) + '">' + xaiEsc(w.word) + '</span>'
                     + '<div class="ws-track"><div class="ws-bar ' + cls + '" style="width:' + pct + '%;"></div></div>'
                     + '<span class="ws-val">' + (w.importance >= 0 ? '+' : '') + w.importance.toFixed(3) + '</span></div>';
             }).join('');
 
+            container.classList.toggle('neutral-target', neutral);
             container.innerHTML = '<h4 class="subhead">' + xaiEsc(title) + '</h4>'
                 + '<div class="ws-text">' + spans + '</div>'
-                + '<div class="ws-legend"><span><i class="ws-swatch pos"></i>supports the prediction</span><span><i class="ws-swatch neg"></i>opposes it</span></div>'
+                + '<div class="ws-legend"><span><i class="ws-swatch pos"></i>' + (neutral ? '+ Toward neutral' : 'Green toward positive') +
+                  '</span><span><i class="ws-swatch neg"></i>' + (neutral ? '− Away from neutral' : 'Red toward negative') + '</span></div>'
+                + '<h4 class="subhead">Top words</h4><p>+ supports the predicted class. − weakens it.</p>'
                 + bars;
         }
 
@@ -931,6 +981,8 @@
             if (idx >= xaiSamples.length) return toast('No sample selected', 'warning');
             if (!xaiTextRef) return toast('Dataset not exported yet. Please wait or reload the tab.', 'warning');
 
+            const sample = xaiSamples[idx];
+            document.getElementById('uc2OcclusionResult').replaceChildren();
             showXAISpinner('Computing occlusion importance...');
             fetch('/api/xai/uc2/occlusion', {
                 method: 'POST',
@@ -940,15 +992,17 @@
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 hideXAISpinner();
-                if (data.error) {
-                    document.getElementById('uc2OcclusionResult').innerHTML = '<span style="color:red;">' + data.error + '</span>';
-                    return;
-                }
+                if (sample !== xaiSamples[document.getElementById('uc2SampleIdx').value]) return;
+                if (data.error || !data.result) throw new Error('Missing explanation');
                 var res = data.result || {};
                 var text = xaiSamples[idx] ? xaiSamples[idx].text : '';
                 renderWordScores(document.getElementById('uc2OcclusionResult'), res.word_scores || [], 'Occlusion — ' + (res.target_class || ''), text);
             })
-            .catch(function(e) { hideXAISpinner(); toast('Occlusion failed: ' + friendlyError(e.message), 'error'); });
+            .catch(() => {
+                hideXAISpinner();
+                if (sample === xaiSamples[document.getElementById('uc2SampleIdx').value])
+                    sentimentError('uc2OcclusionResult', 'Occlusion is unavailable for this sample. Please try again.', runUC2Occlusion);
+            });
         }
 
         function runUC2Lime() {
@@ -958,6 +1012,8 @@
             var numF = parseInt(document.getElementById('uc2LimeFeatures').value);
             var numS = parseInt(document.getElementById('uc2LimeSamples').value);
 
+            const sample = xaiSamples[idx];
+            document.getElementById('uc2LimeResult').replaceChildren();
             showXAISpinner('Computing LIME (may take 20s)...');
             fetch('/api/xai/uc2/lime', {
                 method: 'POST',
@@ -967,15 +1023,17 @@
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 hideXAISpinner();
-                if (data.error) {
-                    document.getElementById('uc2LimeResult').innerHTML = '<span style="color:red;">' + data.error + '</span>';
-                    return;
-                }
+                if (sample !== xaiSamples[document.getElementById('uc2SampleIdx').value]) return;
+                if (data.error || !data.result) throw new Error('Missing explanation');
                 var res = data.result || {};
                 var text = xaiSamples[idx] ? xaiSamples[idx].text : '';
                 renderWordScores(document.getElementById('uc2LimeResult'), res.word_scores || [], 'LIME — ' + (res.target_class || ''), text);
             })
-            .catch(function(e) { hideXAISpinner(); toast('LIME failed: ' + friendlyError(e.message), 'error'); });
+            .catch(() => {
+                hideXAISpinner();
+                if (sample === xaiSamples[document.getElementById('uc2SampleIdx').value])
+                    sentimentError('uc2LimeResult', 'LIME is unavailable for this sample. Please try again.', runUC2Lime);
+            });
         }
 
         // ── UC3 ──
