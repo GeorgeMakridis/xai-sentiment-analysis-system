@@ -265,23 +265,38 @@
             modal.querySelector('button').focus();
         }
         
-        function sendChatMessage() {
+        async function sendChatMessage(retryMessage) {
             const input = document.getElementById('chatInput');
-            const msg = input.value.trim();
-            if (msg) {
+            const msg = retryMessage || input.value.trim();
+            const indicator = document.getElementById('typingIndicator');
+            if (!msg || indicator.classList.contains('show')) return;
+            if (!retryMessage) {
                 addMessage(msg, 'user');
                 input.value = '';
-                document.getElementById('typingIndicator').classList.add('show');
+            }
+            const buttons = document.querySelectorAll('#chatPanel button:not(.chat-close-btn)');
+            buttons.forEach(button => button.disabled = true);
+            indicator.classList.add('show');
+            scrollToBottom();
+            try {
+                const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: msg }) });
+                const data = await response.json();
+                if (!response.ok || data.error) throw new Error(data.error || 'The assistant could not respond.');
+                addMessage(data.answer, 'bot');
+            } catch (error) {
+                addMessage(friendlyError(error.message) + ' The first question after a restart can be slower. Please try again.', 'bot', true);
+                const retry = document.createElement('button');
+                retry.className = 'btn btn-secondary btn-sm';
+                retry.textContent = 'Retry';
+                retry.onclick = () => { retry.remove(); sendChatMessage(msg); };
+                document.querySelector('#chatMessages .message-wrapper:last-child .message').append(retry);
                 scrollToBottom();
-                fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: msg }) })
-                    .then(r => r.json())
-                    .then(d => { document.getElementById('typingIndicator').classList.remove('show');
-                        if (d.error) addMessage(friendlyError(d.error) + ' The first question after a restart can be slower; please try again.', 'bot', true);
-                        else addMessage(d.answer, 'bot'); })
-                    .catch(e => { document.getElementById('typingIndicator').classList.remove('show'); addMessage(friendlyError(e.message), 'bot', true); });
+            } finally {
+                buttons.forEach(button => button.disabled = false);
+                indicator.classList.remove('show');
             }
         }
-        
+
         function askQuestion(q) { document.getElementById('chatInput').value = q; sendChatMessage(); }
         function handleChatKeyPress(e) { if (e.key === 'Enter') sendChatMessage(); }
         
