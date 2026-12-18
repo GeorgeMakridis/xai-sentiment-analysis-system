@@ -1,4 +1,4 @@
-# XAI dashboard baseline
+# XAI contextual navigation baseline · 94e0445
 
 Local Flask, legacy login. Browser fixtures replace /api requests to avoid creating exports, storage objects or cache entries. Values are illustrative.
 
@@ -9,7 +9,7 @@ Local Flask, legacy login. Browser fixtures replace /api requests to avoid creat
 - Assistant — open, choose any of three suggested questions, type and send by button or Enter, scroll, close.
 - Vision — select any image, preview, detect objects, choose detection index, patch/stride and IoU, explain detection, inspect saliency and automatic RustFS save confirmation. Explain whole image.
 - Digits — choose digit ID, preview, explain evidence.
-- Sentiment — slide or type index, inspect article and label, predict, compare scores and agreement, run occlusion, edit feature and sample counts, run LIME, inspect words, scores and tooltips. Sample loading triggers CSV export. Choose stock and window end, explain risk.
+- Sentiment — slide or type index, inspect article and label, predict, compare scores and agreement, run occlusion, edit feature and sample counts, run LIME, inspect words, scores and tooltips. Review the confidence bar and compare VaR with and without evidence. Retry failed charts, uploads, chat, export and analysis requests. Sample loading triggers CSV export. Choose stock and window end, explain risk.
 - Intrinsic panel in Vision, Digits and Sentiment — expand advanced controls, choose model, method, showcase, edit inputs and parameters, preview, explain, wait for polling, inspect summary and checks, open figures.
 - Telecom — choose dataset, review overview KPIs and charts, select instance, analyse, request global overview, filter and select user, explain user, open and close plot lightbox.
 
@@ -44,16 +44,25 @@ Paths below /api unless indicated. GET /, GET and POST /login (username, passwor
 | POST | xai/intrinsic/{model}/{method} | schema params and optional input. Quick actions use empty params and input png_base64 (whole_image), id (class_evidence), ticker and optional end (explain_window) |
 | GET | returned poll and figure URLs | as supplied |
 
+
 ## Screenshots
+
+The browser fixtures use schematic bars and placeholder images to test routing. They do not represent measured results.
 
 | View | Desktop 1440 | Phone 375 |
 |---|---|---|
-| article | [before](docs/ui/before/article-1440.jpg) | [before](docs/ui/before/article-375.jpg) |
-| chat | [before](docs/ui/before/chat-1440.jpg) | [before](docs/ui/before/chat-375.jpg) |
-| digits | [before](docs/ui/before/digits-1440.jpg) | [before](docs/ui/before/digits-375.jpg) |
-| login | [before](docs/ui/before/login-1440.jpg) | [before](docs/ui/before/login-375.jpg) |
-| overview | [before](docs/ui/before/overview-1440.jpg) | [before](docs/ui/before/overview-375.jpg) |
-| sentiment | [before](docs/ui/before/sentiment-1440.jpg) | [before](docs/ui/before/sentiment-375.jpg) |
-| start | [before](docs/ui/before/start-1440.jpg) | [before](docs/ui/before/start-375.jpg) |
-| telecom | [before](docs/ui/before/telecom-1440.jpg) | [before](docs/ui/before/telecom-375.jpg) |
-| vision | [before](docs/ui/before/vision-1440.jpg) | [before](docs/ui/before/vision-375.jpg) |
+| Edge allocation-overview | [before](docs/ui/contextual/before/Edge%20allocation-overview-1440.jpg) | [before](docs/ui/contextual/before/Edge%20allocation-overview-375.jpg) |
+| Images-overview | [before](docs/ui/contextual/before/Images-overview-1440.jpg) | [before](docs/ui/contextual/before/Images-overview-375.jpg) |
+| MNIST-overview | [before](docs/ui/contextual/before/MNIST-overview-1440.jpg) | [before](docs/ui/contextual/before/MNIST-overview-375.jpg) |
+| News-overview | [before](docs/ui/contextual/before/News-overview-1440.jpg) | [before](docs/ui/contextual/before/News-overview-375.jpg) |
+| Plain-overview | [before](docs/ui/contextual/before/Plain-overview-1440.jpg) | [before](docs/ui/contextual/before/Plain-overview-375.jpg) |
+| article | [before](docs/ui/contextual/before/article-1440.jpg) | [before](docs/ui/contextual/before/article-375.jpg) |
+| chat | [before](docs/ui/contextual/before/chat-1440.jpg) | [before](docs/ui/contextual/before/chat-375.jpg) |
+| digits | [before](docs/ui/contextual/before/digits-1440.jpg) | [before](docs/ui/contextual/before/digits-375.jpg) |
+| login | [before](docs/ui/contextual/before/login-1440.jpg) | [before](docs/ui/contextual/before/login-375.jpg) |
+| overview | [before](docs/ui/contextual/before/overview-1440.jpg) | [before](docs/ui/contextual/before/overview-375.jpg) |
+| risk | [before](docs/ui/contextual/before/risk-1440.jpg) | [before](docs/ui/contextual/before/risk-375.jpg) |
+| sentiment | [before](docs/ui/contextual/before/sentiment-1440.jpg) | [before](docs/ui/contextual/before/sentiment-375.jpg) |
+| start | [before](docs/ui/contextual/before/start-1440.jpg) | [before](docs/ui/contextual/before/start-375.jpg) |
+| telecom | [before](docs/ui/contextual/before/telecom-1440.jpg) | [before](docs/ui/contextual/before/telecom-375.jpg) |
+| vision | [before](docs/ui/contextual/before/vision-1440.jpg) | [before](docs/ui/contextual/before/vision-375.jpg) |
