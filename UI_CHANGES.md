@@ -1,23 +1,34 @@
-# XAI dashboard UI review
+# Contextual XAI dashboard review
 
-The sidebar groups images, text and telecom. The article view links sample selection, metadata, FinBERT confidence, word explanations and intrinsic market risk. The sample’s asset and date remain editable in the risk controls. The comparison uses the model’s var95 and var95_no_evidence fields.
+Base commit 94e0445 on ui/xai-dashboard-polish. The browser uses the existing dataset detector to select a heading, charts and explanation panel. Overview prioritises two available charts. Explore data reuses the same chart elements and offers only populated topics, with a picker for individual charts. Dataset details retains the technical statistics.
 
-## Checks
+| Data | Overview priorities | Further exploration |
+|---|---|---|
+| News | Sentiment distribution, sentiment by asset | Language, sentiment and data quality |
+| Unlabelled text | Keywords and text length | Only charts supported by the columns |
+| Vision | Class distribution and image samples | Dataset quality, visual similarity and object annotations |
+| MNIST | Class distribution and image samples | Dataset quality and visual similarity |
+| Telecom | Allocation KPIs and both baselines | Nearest server and greedy allocation separately |
 
-Checked boxes describe observed UI behaviour in local Chrome at 1440 and 375 px. Login used the local legacy service. API responses were simulated, including storage acknowledgements, to avoid writing datasets or exports. The test article, scores and risk estimates are examples.
+If a preferred plot is absent, the next available chart fills its place. The backend still computes and stores its usual outputs. No backend change is required for visibility. A future reduction in generation cost would need a separate server-side change. New model-specific chart types need a category in the routing table.
 
-- [x] Sign in, open and close the assistant, send a suggested question, simulate an error and retry with the same payload.
-- [x] Select each dataset group and switch between overview and per-sample views. Recover a failed chart after a simulated HTTP 502, enlarge it and dismiss it with Escape.
-- [x] Vision picker offered 62 images plus its prompt. Select image 62, detect, pick a row, request saliency, display storage acknowledgement and invoke whole-image evidence.
-- [x] Select MNIST, edit the digit, invoke evidence, expand and collapse advanced controls.
-- [x] Select text, enter index 499, return to 0 by keyboard, load the article and automatic export, run prediction, occlusion and LIME, display eight ranked scores across the two cards.
-- [x] Run the stock window explanation, inspect the two risk estimates and original summary. The sign of a word weight refers to the winning class. Negative targets reverse the tint direction, and neutral uses support versus opposition.
-- [x] Telecom overview, dataset analysis, instance analysis, chart lightbox and close, served-user filter and user explanation.
-- [x] Both JavaScript syntax checks, Docker rebuild and 11 unit tests passed after implementation commits. The browser reported no document overflow at either width.
-- [ ] Real uploads, export, storage writes, live inference, figure downloads, model-specific advanced forms and service timing were not exercised end to end.
-- [ ] Keycloak, failed login, sign-out, remembered dataset actions, every alternate picker value and a full accessibility audit remain unverified.
+## Feature checks
 
-The baseline sentiment result includes the risk section. The additional risk capture shows that section in isolation. The screenshots use fixtures for UI testing, including placeholder image responses. No backend change is required for the comparison or retry.
+The checks below use local Flask and Chrome with synthetic API responses. They verify the interface and request flow. The original backend and model results are outside the scope of these fixtures.
+
+- [x] Sign in locally, open and close the assistant, send a suggestion and retry the same request after a simulated failure.
+- [x] Select text, plain text, image folder, MNIST and telecom datasets. Check headings, overview, technical details and dataset changes.
+- [x] Inject unrelated plots. Show six matching news plots, two plain-text plots, no image plots in text, no sentiment plots in vision and no object annotations in MNIST.
+- [x] Choose categories, isolate one chart, return to Overview and switch datasets. Check that older sentiment KPIs disappear.
+- [x] Retry a simulated plot-image 502, open the chart and close it with Escape.
+- [x] Select the 62nd image, request detection, select a row, request saliency, display simulated storage confirmation and invoke whole-image evidence.
+- [x] Change digit ID, invoke evidence and toggle the advanced BCPNN panel.
+- [x] Select article 500, verify the last boundary, navigate with previous and next, set the zero-based index and use the slider. Run prediction, LIME and occlusion. Compare both sets of signed word scores without another model run. Display the separate risk window and two VaR values.
+- [x] Open both telecom baselines, request overview and instance analysis, open and close a chart, filter users and request an explanation.
+- [x] Check viewport width on desktop and phone. Run the three plot-routing tests, syntax checks, Docker rebuild and 11 existing Python tests.
+- [ ] Real uploads, CSV writes, RustFS saves, external model calls, authentication providers, advanced method permutations, downloads and an exhaustive accessibility audit remain unverified. No data updater or training job was run.
+
+The new Explore and Compare views link to the previous combined displays for comparison. The older review is retained in the base branch.
 
 ## Changed files
 
@@ -26,57 +37,97 @@ The baseline sentiment result includes the risk section. The additional risk cap
 - dashboard/static/css/dashboard.css
 - dashboard/static/js/dashboard.js
 - dashboard/static/js/per-sample.js
+- dashboard/static/js/plot-routing.js
 - dashboard/templates/index.html
-- docs/ui/after/article-1440.jpg
-- docs/ui/after/article-375.jpg
-- docs/ui/after/chat-1440.jpg
-- docs/ui/after/chat-375.jpg
-- docs/ui/after/digits-1440.jpg
-- docs/ui/after/digits-375.jpg
-- docs/ui/after/login-1440.jpg
-- docs/ui/after/login-375.jpg
-- docs/ui/after/overview-1440.jpg
-- docs/ui/after/overview-375.jpg
-- docs/ui/after/risk-1440.jpg
-- docs/ui/after/risk-375.jpg
-- docs/ui/after/sentiment-1440.jpg
-- docs/ui/after/sentiment-375.jpg
-- docs/ui/after/start-1440.jpg
-- docs/ui/after/start-375.jpg
-- docs/ui/after/telecom-1440.jpg
-- docs/ui/after/telecom-375.jpg
-- docs/ui/after/vision-1440.jpg
-- docs/ui/after/vision-375.jpg
-- docs/ui/before/article-1440.jpg
-- docs/ui/before/article-375.jpg
-- docs/ui/before/chat-1440.jpg
-- docs/ui/before/chat-375.jpg
-- docs/ui/before/digits-1440.jpg
-- docs/ui/before/digits-375.jpg
-- docs/ui/before/login-1440.jpg
-- docs/ui/before/login-375.jpg
-- docs/ui/before/overview-1440.jpg
-- docs/ui/before/overview-375.jpg
-- docs/ui/before/sentiment-1440.jpg
-- docs/ui/before/sentiment-375.jpg
-- docs/ui/before/start-1440.jpg
-- docs/ui/before/start-375.jpg
-- docs/ui/before/telecom-1440.jpg
-- docs/ui/before/telecom-375.jpg
-- docs/ui/before/vision-1440.jpg
-- docs/ui/before/vision-375.jpg
+- docs/ui/contextual/after/Edge allocation-overview-1440.jpg
+- docs/ui/contextual/after/Edge allocation-overview-375.jpg
+- docs/ui/contextual/after/Images-overview-1440.jpg
+- docs/ui/contextual/after/Images-overview-375.jpg
+- docs/ui/contextual/after/MNIST-overview-1440.jpg
+- docs/ui/contextual/after/MNIST-overview-375.jpg
+- docs/ui/contextual/after/News-overview-1440.jpg
+- docs/ui/contextual/after/News-overview-375.jpg
+- docs/ui/contextual/after/Plain-overview-1440.jpg
+- docs/ui/contextual/after/Plain-overview-375.jpg
+- docs/ui/contextual/after/article-1440.jpg
+- docs/ui/contextual/after/article-375.jpg
+- docs/ui/contextual/after/chat-1440.jpg
+- docs/ui/contextual/after/chat-375.jpg
+- docs/ui/contextual/after/compare-1440.jpg
+- docs/ui/contextual/after/compare-375.jpg
+- docs/ui/contextual/after/digits-1440.jpg
+- docs/ui/contextual/after/digits-375.jpg
+- docs/ui/contextual/after/explore-1440.jpg
+- docs/ui/contextual/after/explore-375.jpg
+- docs/ui/contextual/after/language-1440.jpg
+- docs/ui/contextual/after/language-375.jpg
+- docs/ui/contextual/after/login-1440.jpg
+- docs/ui/contextual/after/login-375.jpg
+- docs/ui/contextual/after/overview-1440.jpg
+- docs/ui/contextual/after/overview-375.jpg
+- docs/ui/contextual/after/risk-1440.jpg
+- docs/ui/contextual/after/risk-375.jpg
+- docs/ui/contextual/after/sentiment-1440.jpg
+- docs/ui/contextual/after/sentiment-375.jpg
+- docs/ui/contextual/after/start-1440.jpg
+- docs/ui/contextual/after/start-375.jpg
+- docs/ui/contextual/after/telecom-1440.jpg
+- docs/ui/contextual/after/telecom-375.jpg
+- docs/ui/contextual/after/vision-1440.jpg
+- docs/ui/contextual/after/vision-375.jpg
+- docs/ui/contextual/before/Edge allocation-overview-1440.jpg
+- docs/ui/contextual/before/Edge allocation-overview-375.jpg
+- docs/ui/contextual/before/Images-overview-1440.jpg
+- docs/ui/contextual/before/Images-overview-375.jpg
+- docs/ui/contextual/before/MNIST-overview-1440.jpg
+- docs/ui/contextual/before/MNIST-overview-375.jpg
+- docs/ui/contextual/before/News-overview-1440.jpg
+- docs/ui/contextual/before/News-overview-375.jpg
+- docs/ui/contextual/before/Plain-overview-1440.jpg
+- docs/ui/contextual/before/Plain-overview-375.jpg
+- docs/ui/contextual/before/article-1440.jpg
+- docs/ui/contextual/before/article-375.jpg
+- docs/ui/contextual/before/chat-1440.jpg
+- docs/ui/contextual/before/chat-375.jpg
+- docs/ui/contextual/before/digits-1440.jpg
+- docs/ui/contextual/before/digits-375.jpg
+- docs/ui/contextual/before/login-1440.jpg
+- docs/ui/contextual/before/login-375.jpg
+- docs/ui/contextual/before/overview-1440.jpg
+- docs/ui/contextual/before/overview-375.jpg
+- docs/ui/contextual/before/risk-1440.jpg
+- docs/ui/contextual/before/risk-375.jpg
+- docs/ui/contextual/before/sentiment-1440.jpg
+- docs/ui/contextual/before/sentiment-375.jpg
+- docs/ui/contextual/before/start-1440.jpg
+- docs/ui/contextual/before/start-375.jpg
+- docs/ui/contextual/before/telecom-1440.jpg
+- docs/ui/contextual/before/telecom-375.jpg
+- docs/ui/contextual/before/vision-1440.jpg
+- docs/ui/contextual/before/vision-375.jpg
+- tests/plot-routing.test.cjs
 
 ## Screenshots
 
+The browser fixtures use schematic bars and placeholder images to test routing. They do not represent measured results.
+
 | View | Desktop 1440 | Phone 375 |
 |---|---|---|
-| article | [before](docs/ui/before/article-1440.jpg) · [after](docs/ui/after/article-1440.jpg) | [before](docs/ui/before/article-375.jpg) · [after](docs/ui/after/article-375.jpg) |
-| chat | [before](docs/ui/before/chat-1440.jpg) · [after](docs/ui/after/chat-1440.jpg) | [before](docs/ui/before/chat-375.jpg) · [after](docs/ui/after/chat-375.jpg) |
-| digits | [before](docs/ui/before/digits-1440.jpg) · [after](docs/ui/after/digits-1440.jpg) | [before](docs/ui/before/digits-375.jpg) · [after](docs/ui/after/digits-375.jpg) |
-| login | [before](docs/ui/before/login-1440.jpg) · [after](docs/ui/after/login-1440.jpg) | [before](docs/ui/before/login-375.jpg) · [after](docs/ui/after/login-375.jpg) |
-| overview | [before](docs/ui/before/overview-1440.jpg) · [after](docs/ui/after/overview-1440.jpg) | [before](docs/ui/before/overview-375.jpg) · [after](docs/ui/after/overview-375.jpg) |
-| risk | [before](docs/ui/before/sentiment-1440.jpg) · [after](docs/ui/after/risk-1440.jpg) | [before](docs/ui/before/sentiment-375.jpg) · [after](docs/ui/after/risk-375.jpg) |
-| sentiment | [before](docs/ui/before/sentiment-1440.jpg) · [after](docs/ui/after/sentiment-1440.jpg) | [before](docs/ui/before/sentiment-375.jpg) · [after](docs/ui/after/sentiment-375.jpg) |
-| start | [before](docs/ui/before/start-1440.jpg) · [after](docs/ui/after/start-1440.jpg) | [before](docs/ui/before/start-375.jpg) · [after](docs/ui/after/start-375.jpg) |
-| telecom | [before](docs/ui/before/telecom-1440.jpg) · [after](docs/ui/after/telecom-1440.jpg) | [before](docs/ui/before/telecom-375.jpg) · [after](docs/ui/after/telecom-375.jpg) |
-| vision | [before](docs/ui/before/vision-1440.jpg) · [after](docs/ui/after/vision-1440.jpg) | [before](docs/ui/before/vision-375.jpg) · [after](docs/ui/after/vision-375.jpg) |
+| Edge allocation-overview | [before](docs/ui/contextual/before/Edge%20allocation-overview-1440.jpg) · [after](docs/ui/contextual/after/Edge%20allocation-overview-1440.jpg) | [before](docs/ui/contextual/before/Edge%20allocation-overview-375.jpg) · [after](docs/ui/contextual/after/Edge%20allocation-overview-375.jpg) |
+| Images-overview | [before](docs/ui/contextual/before/Images-overview-1440.jpg) · [after](docs/ui/contextual/after/Images-overview-1440.jpg) | [before](docs/ui/contextual/before/Images-overview-375.jpg) · [after](docs/ui/contextual/after/Images-overview-375.jpg) |
+| MNIST-overview | [before](docs/ui/contextual/before/MNIST-overview-1440.jpg) · [after](docs/ui/contextual/after/MNIST-overview-1440.jpg) | [before](docs/ui/contextual/before/MNIST-overview-375.jpg) · [after](docs/ui/contextual/after/MNIST-overview-375.jpg) |
+| News-overview | [before](docs/ui/contextual/before/News-overview-1440.jpg) · [after](docs/ui/contextual/after/News-overview-1440.jpg) | [before](docs/ui/contextual/before/News-overview-375.jpg) · [after](docs/ui/contextual/after/News-overview-375.jpg) |
+| Plain-overview | [before](docs/ui/contextual/before/Plain-overview-1440.jpg) · [after](docs/ui/contextual/after/Plain-overview-1440.jpg) | [before](docs/ui/contextual/before/Plain-overview-375.jpg) · [after](docs/ui/contextual/after/Plain-overview-375.jpg) |
+| article | [before](docs/ui/contextual/before/article-1440.jpg) · [after](docs/ui/contextual/after/article-1440.jpg) | [before](docs/ui/contextual/before/article-375.jpg) · [after](docs/ui/contextual/after/article-375.jpg) |
+| chat | [before](docs/ui/contextual/before/chat-1440.jpg) · [after](docs/ui/contextual/after/chat-1440.jpg) | [before](docs/ui/contextual/before/chat-375.jpg) · [after](docs/ui/contextual/after/chat-375.jpg) |
+| compare | [before](docs/ui/contextual/before/sentiment-1440.jpg) · [after](docs/ui/contextual/after/compare-1440.jpg) | [before](docs/ui/contextual/before/sentiment-375.jpg) · [after](docs/ui/contextual/after/compare-375.jpg) |
+| digits | [before](docs/ui/contextual/before/digits-1440.jpg) · [after](docs/ui/contextual/after/digits-1440.jpg) | [before](docs/ui/contextual/before/digits-375.jpg) · [after](docs/ui/contextual/after/digits-375.jpg) |
+| explore | [before](docs/ui/contextual/before/News-overview-1440.jpg) · [after](docs/ui/contextual/after/explore-1440.jpg) | [before](docs/ui/contextual/before/News-overview-375.jpg) · [after](docs/ui/contextual/after/explore-375.jpg) |
+| language | [before](docs/ui/contextual/before/News-overview-1440.jpg) · [after](docs/ui/contextual/after/language-1440.jpg) | [before](docs/ui/contextual/before/News-overview-375.jpg) · [after](docs/ui/contextual/after/language-375.jpg) |
+| login | [before](docs/ui/contextual/before/login-1440.jpg) · [after](docs/ui/contextual/after/login-1440.jpg) | [before](docs/ui/contextual/before/login-375.jpg) · [after](docs/ui/contextual/after/login-375.jpg) |
+| overview | [before](docs/ui/contextual/before/overview-1440.jpg) · [after](docs/ui/contextual/after/overview-1440.jpg) | [before](docs/ui/contextual/before/overview-375.jpg) · [after](docs/ui/contextual/after/overview-375.jpg) |
+| risk | [before](docs/ui/contextual/before/risk-1440.jpg) · [after](docs/ui/contextual/after/risk-1440.jpg) | [before](docs/ui/contextual/before/risk-375.jpg) · [after](docs/ui/contextual/after/risk-375.jpg) |
+| sentiment | [before](docs/ui/contextual/before/sentiment-1440.jpg) · [after](docs/ui/contextual/after/sentiment-1440.jpg) | [before](docs/ui/contextual/before/sentiment-375.jpg) · [after](docs/ui/contextual/after/sentiment-375.jpg) |
+| start | [before](docs/ui/contextual/before/start-1440.jpg) · [after](docs/ui/contextual/after/start-1440.jpg) | [before](docs/ui/contextual/before/start-375.jpg) · [after](docs/ui/contextual/after/start-375.jpg) |
+| telecom | [before](docs/ui/contextual/before/telecom-1440.jpg) · [after](docs/ui/contextual/after/telecom-1440.jpg) | [before](docs/ui/contextual/before/telecom-375.jpg) · [after](docs/ui/contextual/after/telecom-375.jpg) |
+| vision | [before](docs/ui/contextual/before/vision-1440.jpg) · [after](docs/ui/contextual/after/vision-1440.jpg) | [before](docs/ui/contextual/before/vision-375.jpg) · [after](docs/ui/contextual/after/vision-375.jpg) |
