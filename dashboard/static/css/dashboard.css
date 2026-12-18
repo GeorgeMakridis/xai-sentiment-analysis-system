@@ -9,7 +9,11 @@
     --border-strong: #cbd3de;
     --text: #0f172a;
     --text-muted: #526077;
-    --text-subtle: #8a94a6;
+    --text-subtle: #58677d;
+    --space: 16px;
+    --positive: 0,131,0;
+    --negative: 227,73,72;
+    --neutral: 91,105,125;
 
     --primary: #1f5fae;
     --primary-hover: #184c8c;
@@ -478,3 +482,19 @@ table tbody tr:hover td { background: var(--surface-muted); }
 .bx-result-grid > * { min-width: 0; }
 .bx-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
 @media (max-width: 900px) { .bx-result-grid { grid-template-columns: 1fr; } }
+
+.dataset-group { margin: 14px 8px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--text-muted); }
+.dataset-item.selected { box-shadow: inset 3px 0 var(--primary); background: var(--primary-soft); }
+.dataset-item.selected .ds-name::before { content: "✓ "; color: var(--primary); }
+.result-card, .viz-box, .stat-card, .intrinsic-section {
+    border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+}
+.result-card img[hidden] { display: none; }
+#bxResult, #uc3Results, .bx-result-grid > div { min-width: 0; overflow-x: auto; }
+@media (max-width: 768px) {
+    #uc1YoloBlock [style*="grid-template-columns"], #bxMore [style*="grid-template-columns"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .uc-context, .ws-legend, .bx-quick-row { flex-wrap: wrap; }
+    .form-control, .bx-quick-row > *, .main-tab { min-width: 0; max-width: 100%; }
+}

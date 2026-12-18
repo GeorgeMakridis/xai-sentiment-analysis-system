@@ -154,6 +154,24 @@
                         const img = card.querySelector('img');
                         const open = () => openImageModal(imgSrc, safeTitle);
                         img.onclick = open;
+                        img.onerror = () => {
+                            if (!card.isConnected) return;
+                            img.hidden = true;
+                            const notice = document.createElement('div');
+                            notice.className = 'xai-notice warning';
+                            notice.setAttribute('role', 'alert');
+                            notice.textContent = 'This chart could not load. ';
+                            const retry = document.createElement('button');
+                            retry.className = 'btn btn-secondary btn-sm';
+                            retry.textContent = 'Retry chart';
+                            retry.onclick = () => {
+                                notice.remove();
+                                img.hidden = false;
+                                img.src = imgSrc;
+                            };
+                            notice.append(retry);
+                            card.prepend(notice);
+                        };
                         img.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
                     }
                     else card.innerHTML = body + `<p class="plot-takeaway" style="color:#b91c1c;">Chart image unavailable.</p>`;
@@ -320,11 +338,24 @@
                 const ds = data.datasets || [];
                 if (ds.length === 0 && tel.length === 0) { list.innerHTML = '<div class="list-empty">No datasets yet. Upload one above.</div>'; return; }
                 list.innerHTML = '';
-                ds.forEach(d => {
-                    const dsType = d.dataset_type || 'file';
-                    const kind = dsType === 'folder' ? 'Images' : (String(d.filename).split('.').pop() || 'file').toUpperCase();
-                    addDatasetItem(list, d.filename, kind + ' · ' + formatBytes(d.size), () => selectDataset(d.filename, d.source, dsType));
-                });
+                const group = title => {
+                    const heading = document.createElement('h4');
+                    heading.className = 'dataset-group';
+                    heading.textContent = title;
+                    list.appendChild(heading);
+                };
+                const image = d => d.dataset_type === 'folder' || /mnist|_manifest\.csv$|\.zip$/i.test(d.filename);
+                for (const title of ['Images', 'Text']) {
+                    const items = ds.filter(d => image(d) === (title === 'Images'));
+                    if (!items.length) continue;
+                    group(title);
+                    items.forEach(d => {
+                        const dsType = d.dataset_type || 'file';
+                        const kind = dsType === 'folder' ? 'Images' : (String(d.filename).split('.').pop() || 'file').toUpperCase();
+                        addDatasetItem(list, d.filename, kind + ' · ' + formatBytes(d.size), () => selectDataset(d.filename, d.source, dsType));
+                    });
+                }
+                if (tel.length) group('Telecom');
                 tel.forEach(name => addDatasetItem(list, name, 'Telecom · edge allocation', () => selectTelecomDataset(name), 'telecom'));
                 markSelectedDataset();
             }).catch(() => { list.innerHTML = '<div class="list-empty error">Could not load datasets. Try Refresh.</div>'; });
@@ -435,7 +466,20 @@
             host.prepend(bar);
         }
         
-        function toggleSection(el) { el.closest('.sidebar-section').classList.toggle('collapsed'); }
+        function toggleSection(el) {
+            el.setAttribute('aria-expanded', !el.closest('.sidebar-section').classList.toggle('collapsed'));
+        }
+        document.querySelectorAll('.sidebar-section h3[onclick]').forEach(el => {
+            el.tabIndex = 0;
+            el.setAttribute('role', 'button');
+            el.setAttribute('aria-expanded', !el.closest('.sidebar-section').classList.contains('collapsed'));
+            el.onkeydown = event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    el.click();
+                }
+            };
+        });
         
         setupFileUpload('dataFile', 'dataUploadArea', 'dataStatus', '/api/upload-data');
         document.getElementById('imageFolderFiles').addEventListener('change', (e) => {
