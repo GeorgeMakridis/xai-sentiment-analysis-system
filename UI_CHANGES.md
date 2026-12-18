@@ -131,3 +131,32 @@ The browser fixtures use schematic bars and placeholder images to test routing. 
 | start | [before](docs/ui/contextual/before/start-1440.jpg) · [after](docs/ui/contextual/after/start-1440.jpg) | [before](docs/ui/contextual/before/start-375.jpg) · [after](docs/ui/contextual/after/start-375.jpg) |
 | telecom | [before](docs/ui/contextual/before/telecom-1440.jpg) · [after](docs/ui/contextual/after/telecom-1440.jpg) | [before](docs/ui/contextual/before/telecom-375.jpg) · [after](docs/ui/contextual/after/telecom-375.jpg) |
 | vision | [before](docs/ui/contextual/before/vision-1440.jpg) · [after](docs/ui/contextual/after/vision-1440.jpg) | [before](docs/ui/contextual/before/vision-375.jpg) · [after](docs/ui/contextual/after/vision-375.jpg) |
+
+## Separate sentiment and risk tabs · 18 Dec 2026
+
+The news workspace has Overview, Explore data, Explain sentiment and Explain market risk. The two explanations share an article picker. An article change clears its previous predictions and risk results. Opening risk first skips the CSV export. Reopening sentiment for the same selection reuses the export. Other use cases retain Explain prediction.
+
+### Local verification
+
+- [x] Both changed scripts pass Node syntax checks. Five Node tests cover plot filtering, navigation, export reuse, unsupported stocks and date limits. All 11 Flask proxy tests pass in the isolated dashboard build.
+- [x] The preview reads the six saved charts from 4 Dec 2026 and 500 matching headlines from the 24,030-article news dataset. The test fixture obtains dates from the original JSON and checks the text and scores against the existing export.
+- [x] ACN, article 3 (index 2), 1 Feb 2025. The dashboard exported the sample CSV to temporary memory-backed storage. FinBERT returned neutral at 88.6%. The XAI service handlers returned 10 LIME and 12 occlusion word scores. Stored scores matched both responses.
+- [x] The isolated BCPNN service used a read-only model mount and a separate RAM cache. The dashboard received HTTP 202, polled until HTTP 200 and returned a 31 Jan 2025 window end and a 3 Feb forecast. The 95% VaR was 2.2% with evidence and 2.9% without. The evidence, forecast and receptive field figures all returned valid PNGs.
+- [x] The unsupported WTW ticker requires an explicit choice. The date control reports unavailable dates and adjusts dates beyond market coverage. Changing inputs invalidates previous results.
+
+### Scope and remaining integration work
+
+The test used the dashboard Flask test client, the local FinBERT service and the real XAI handlers with an in-memory object store. No shared RustFS writes, chat indexing, live sign-in, plot regeneration or production deployment were exercised. Existing services and their persistent caches were left in place. The normal JSON loader in `xai_service/app.py` drops the date before the samples endpoint reads it. Preserve the original date in a separately reviewed backend change to enable automatic article-date selection there. Until then, the UI labels its fallback date and lets users change it.
+
+### Four-tab browser checks
+
+Headless Chrome completed the protected workflow twice at each width without script errors or page overflow. On each pass, risk opened on WTW with the run action disabled. Choosing ACN populated the ticker and date. Switching back through Overview retained both sets of results with just one export. Moving to the next article removed the old risk output. The earlier [baseline](UI_BASELINE.md) links the combined view.
+
+| View | Desktop | Phone |
+|---|---|---|
+| overview | [1440](docs/ui/news-tabs/overview-1440.jpg) | [375](docs/ui/news-tabs/overview-375.jpg) |
+| explore | [1440](docs/ui/news-tabs/explore-1440.jpg) | [375](docs/ui/news-tabs/explore-375.jpg) |
+| sentiment | [1440](docs/ui/news-tabs/sentiment-1440.jpg) | [375](docs/ui/news-tabs/sentiment-375.jpg) |
+| risk | [1440](docs/ui/news-tabs/risk-1440.jpg) | [375](docs/ui/news-tabs/risk-375.jpg) |
+
+Desktop result details include [word rankings](docs/ui/news-tabs/sentiment-results.jpg) and [risk figures](docs/ui/news-tabs/risk-results.jpg).
