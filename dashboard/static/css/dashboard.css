@@ -533,3 +533,29 @@ table tbody tr:hover td { background: var(--surface-muted); }
 }
 #exportState:not(:empty) { margin-block: var(--space); }
 #uc1DetTable { overflow-x: auto; }
+
+/* Contextual workspace */
+.dataset-name { color: var(--primary); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.dataset-list { max-height: min(48vh, 480px); }
+.main-tab:disabled { cursor: default; color: var(--text-subtle); }
+#plotBrowser { padding: var(--space); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); margin-bottom: var(--space); }
+#plotBrowser p { color: var(--text-muted); margin: 4px 0 12px; }
+#plotFilters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--space); }
+#plotFilters button { background: var(--surface-muted); border-color: var(--border-strong); color: var(--text-muted); }
+#plotFilters [aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--surface); }
+#plotFilters [aria-pressed="true"]::before { content: "✓"; }
+#plotPicker { max-width: 100%; width: min(100%, 400px); }
+#plotCount { font: inherit; color: var(--primary); background: transparent; border: none; cursor: pointer; margin-bottom: 12px; }
+#plotCount::after { content: " · Explore all →"; font-weight: 600; }
+.exploring #summaryStats, .exploring .telecom-kpis, .exploring #resultsContainer > .xai-notice.info,
+.result-card[hidden] { display: none !important; }
+#resultsContainer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#resultsContainer .result-card:only-child, .exploring .result-card { grid-column: 1 / -1; }
+.exploring .result-card img { height: auto; max-height: 62vh; }
+.result-card h4 { order: -2; }
+.result-card .plot-takeaway { order: -1; }
+@media (max-width: 900px) {
+    #resultsContainer { grid-template-columns: minmax(0, 1fr); }
+    .main-tab { font-size: 13px; padding-inline: 5px; }
+    .result-card img { height: auto; max-height: 50vh; }
+}

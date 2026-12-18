@@ -5,12 +5,13 @@
             const userAvatar = document.getElementById('userAvatar');
             if (usernameElement) usernameElement.textContent = currentUsername;
             if (userAvatar) userAvatar.textContent = currentUsername.charAt(0).toUpperCase();
-            // Phones: start with upload / data-type collapsed so the results are visible first
-            if (window.matchMedia('(max-width: 768px)').matches) {
-                document.querySelectorAll('.sidebar-section').forEach((sec, i) => {
-                    if (i < 2) toggleSection(sec.querySelector('h3'));
-                });
-            }
+            // Keep datasets first. The type override is an advanced control.
+            document.querySelectorAll('.sidebar-section').forEach(sec => {
+                if (sec.querySelector('#dataTypeText') ||
+                    (sec.querySelector('#dataFile') && window.matchMedia('(max-width: 768px)').matches)) {
+                    toggleSection(sec.querySelector('h3'));
+                }
+            });
             offerLastDataset();
         });
         
@@ -59,6 +60,7 @@
                     if (data.error) throw new Error(data.error);
                     else {
                         statusElement.innerHTML = `<div class="status success">${data.message}</div>`;
+                        useUploadedDataset(data);
                         if (data.data_summary) {
                             const ds = data.data_summary;
                             if (ds.shape && Array.isArray(ds.shape) && ds.shape.length >= 2)
@@ -68,7 +70,6 @@
                             updateUIForDataType(ds.data_type || 'image');
                             loadDataStatistics();
                         }
-                        uploadedData = data;
                         refreshDatasets();
                     }
                 })
@@ -89,6 +90,7 @@
                     if (data.error) throw new Error(data.error);
                     else {
                         statusElement.innerHTML = `<div class="status success">${data.message}</div>`;
+                        useUploadedDataset(data);
                         if (data.data_summary) {
                             const ds = data.data_summary;
                             if (ds.shape && Array.isArray(ds.shape) && ds.shape.length >= 2)
@@ -105,7 +107,6 @@
                             updateUIForDataType(ds.data_type || 'tabular');
                             loadDataStatistics();
                         }
-                        uploadedData = data;
                     }
                 })
                 .catch(err => showRetry(statusElement.id, 'Upload failed. ' + friendlyError(err.message), () => uploadFile(file, endpoint, statusElement)))
@@ -128,6 +129,74 @@
             return document.getElementById('dataTypeImage')?.checked ? 'image' : 'text';
         }
         
+        // Reuse the same chart nodes when browsing. Changing a category must
+        // never rerun analysis or generate a second set of stored plots.
+        function resetWorkspace() {
+            document.getElementById('workspaceTitle').textContent =
+                plotViews[detectUseCase().uc]?.title || 'Dataset analysis';
+            document.getElementById('datasetName').textContent = window.currentSelection.name;
+            document.querySelectorAll('#summaryStats .stat-value').forEach(el => el.textContent = '—');
+            document.getElementById('summaryStats').style.display = 'none';
+            document.getElementById('plotFilters').replaceChildren();
+            document.getElementById('plotPicker').replaceChildren();
+            document.getElementById('mainTabExplore').disabled = true;
+            if (!perSampleOpen()) switchMainTab('bulk');
+            else applyUseCaseView();
+        }
+
+        function setupPlotBrowser() {
+            const cards = [...document.querySelectorAll('#resultsContainer .result-card')];
+            const filters = document.getElementById('plotFilters');
+            const picker = document.getElementById('plotPicker');
+            filters.replaceChildren();
+            picker.replaceChildren();
+            document.getElementById('mainTabExplore').disabled = !cards.length;
+            for (const group of new Set(cards.map(card => card.dataset.group))) {
+                const button = document.createElement('button');
+                button.className = 'btn btn-sm';
+                button.textContent = group;
+                button.onclick = () => {
+                    for (const item of filters.children) item.setAttribute('aria-pressed', item === button);
+                    picker.replaceChildren(new Option('All charts in this group', ''));
+                    cards.forEach((card, index) => {
+                        if (card.dataset.group === group) {
+                            picker.add(new Option(card.querySelector('h4').textContent, String(index)));
+                        }
+                    });
+                    picker.disabled = picker.options.length < 3;
+                    updatePlotVisibility();
+                };
+                filters.append(button);
+            }
+            filters.firstElementChild?.click();
+            updatePlotVisibility();
+        }
+
+        function updatePlotVisibility() {
+            const explore = document.getElementById('mainTabExplore').classList.contains('active');
+            const group = document.querySelector('#plotFilters [aria-pressed="true"]')?.textContent;
+            const selected = document.getElementById('plotPicker').value;
+            document.getElementById('plotBrowser').hidden = !explore;
+            document.getElementById('panelBulk').classList.toggle('exploring', explore);
+            const cards = document.querySelectorAll('#resultsContainer .result-card');
+            cards.forEach((card, i) => {
+                card.hidden = explore
+                    ? card.dataset.group !== group || (selected !== '' && i !== Number(selected))
+                    : i >= 2;
+            });
+            const count = document.getElementById('plotCount');
+            count.textContent = cards.length > 2 ? 'Showing 2 of ' + cards.length + ' charts' : '';
+            count.hidden = explore || cards.length <= 2;
+        }
+
+        function useUploadedDataset(data) {
+            selectionRequest++;
+            uploadedData = data;
+            window.currentSelection = { kind: 'file', name: getCurrentDatasetFilename() };
+            markSelectedDataset();
+            resetWorkspace();
+        }
+
         function loadDataStatistics() {
             const request = selectionRequest;
             const container = document.getElementById('resultsContainer');
@@ -193,6 +262,7 @@
                     else card.innerHTML = body + `<p class="plot-takeaway" style="color:#b91c1c;">Chart image unavailable.</p>`;
                     container.appendChild(card);
                 });
+                setupPlotBrowser();
             } else container.innerHTML = '<div class="empty-state" style="grid-column:1 / -1;"><div class="empty-state-title">No charts yet</div><p class="empty-state-description">This dataset produced no overview charts.</p></div>';
         }
         
@@ -205,11 +275,13 @@
                     ? Number(shp[0]).toLocaleString() + ' × ' + shp[1] : String(data.data_shape);
             }
             if (data.columns_count) document.getElementById('totalColumns').textContent = data.columns_count;
-            if (data.overview_stats) {
+            if (data.overview_stats?.memory_usage_mb != null)
+                document.getElementById('memoryUsage').textContent = data.overview_stats.memory_usage_mb + ' MB';
+            if (data.overview_stats && detectUseCase().uc === 'sentiment') {
                 const s = data.overview_stats;
-                if (s.memory_usage_mb !== undefined) document.getElementById('memoryUsage').textContent = s.memory_usage_mb + ' MB';
+
                 if (s.avg_text_length !== undefined) { document.getElementById('avgTextLength').textContent = s.avg_text_length; document.getElementById('avgTextLengthCard').style.display = 'block'; }
-                if (s.sentiment_avg !== undefined) { document.getElementById('sentimentAvg').textContent = s.sentiment_avg.toFixed(3); document.getElementById('sentimentAvgCard').style.display = 'block'; }
+                if (Number.isFinite(s.sentiment_avg)) { document.getElementById('sentimentAvg').textContent = s.sentiment_avg.toFixed(3); document.getElementById('sentimentAvgCard').style.display = 'block'; }
                 if (s.unique_assets !== undefined) { document.getElementById('uniqueAssets').textContent = s.unique_assets; document.getElementById('uniqueAssetsCard').style.display = 'block'; }
             }
             if (uploadedData?.data_summary) {
@@ -372,7 +444,7 @@
                 const group = title => {
                     const heading = document.createElement('h4');
                     heading.className = 'dataset-group';
-                    heading.textContent = title;
+                    heading.textContent = title === 'Text' ? 'Text & sentiment' : title;
                     list.appendChild(heading);
                 };
                 const image = d => d.dataset_type === 'folder' || /mnist|_manifest\.csv$|\.zip$/i.test(d.filename);
@@ -424,12 +496,12 @@
             window.currentSelection = { kind: 'telecom', name: name };
             uploadedData = null;
             markSelectedDataset();
+            resetWorkspace();
             rememberDataset({ filename: name, source: 'telecom', datasetType: 'telecom' });
             document.getElementById('datasetSelectStatus').innerHTML = '<div class="status success">Telecom dataset "' + xaiEsc(name) + '" selected</div>';
             const badge = document.getElementById('dataTypeBadge'), desc = document.getElementById('contentDescription');
             if (badge) badge.textContent = 'Telecom dataset';
             if (desc) desc.textContent = 'Edge user allocation across every instance of ' + name + '.';
-            if (perSampleOpen()) applyUseCaseView();
             loadTelecomOverview(name);
         }
 
@@ -455,6 +527,12 @@
                     if (data.error) showRetry(status.id, friendlyError(data.error), retry);
                     else {
                         status.innerHTML = '<div class="status success">' + data.message + '</div>';
+                        uploadedData = data;
+                        userPickedDataType = false;
+                        window.currentSelection = { kind: 'file', name: filename };
+                        markSelectedDataset();
+                        rememberDataset({ filename, source, datasetType: inferredType });
+                        resetWorkspace();
                         if (data.data_summary) {
                             const ds = data.data_summary;
                             if (ds.shape && Array.isArray(ds.shape) && ds.shape.length >= 2) document.getElementById('dataShape').textContent = ds.shape[0].toLocaleString() + ' × ' + ds.shape[1];
@@ -462,12 +540,6 @@
                             document.getElementById('summaryStats').style.display = 'block';
                             updateUIForDataType(ds.data_type || (inferredType === 'folder' ? 'image' : 'tabular'));
                         }
-                        uploadedData = data;
-                        userPickedDataType = false;
-                        window.currentSelection = { kind: 'file', name: filename };
-                        markSelectedDataset();
-                        rememberDataset({ filename, source, datasetType: inferredType });
-                        if (perSampleOpen()) applyUseCaseView();
                         loadDataStatistics();
                     }
                 })

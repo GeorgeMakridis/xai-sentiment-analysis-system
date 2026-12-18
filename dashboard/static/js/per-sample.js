@@ -69,15 +69,16 @@
         function switchMainTab(tab) {
             const bulk = document.getElementById('panelBulk');
             const ps = document.getElementById('panelPerSample');
-            if (bulk) bulk.style.display = tab === 'bulk' ? 'block' : 'none';
+            if (bulk) bulk.style.display = tab === 'persample' ? 'none' : 'block';
             if (ps) ps.style.display = tab === 'persample' ? 'block' : 'none';
             const tb = document.getElementById('mainTabBulk');
             const tp = document.getElementById('mainTabPerSample');
-            [[tb, 'bulk'], [tp, 'persample']].forEach(([btn, name]) => {
+            [[tb, 'bulk'], [document.getElementById('mainTabExplore'), 'explore'], [tp, 'persample']].forEach(([btn, name]) => {
                 if (!btn) return;
                 btn.classList.toggle('active', tab === name);
                 btn.setAttribute('aria-selected', tab === name ? 'true' : 'false');
             });
+            updatePlotVisibility();
             if (tab === 'persample') {
                 loadXAIModels();
                 applyUseCaseView();
@@ -662,7 +663,7 @@
                 .then(r => r.json().then(j => [r.ok, j]))
                 .then(([ok, j]) => {
                     if (selection !== window.currentSelection) return;
-                    if (!ok || j.error) { container.innerHTML = '<div class="xai-notice error" style="grid-column:1/-1;">' + xaiEsc(friendlyError(j.error || j.detail || 'Failed')) + '</div>'; return; }
+                    if (!ok || j.error) throw new Error(j.error || j.detail || 'Analysis failed');
                     const r = j.result || {};
                     const n = (r.nearest_stat && r.nearest_stat.average) || {};
                     const g = (r.greedy_stat && r.greedy_stat.average) || {};
@@ -682,6 +683,7 @@
                         if (!plots[k]) return;
                         const card = document.createElement('div');
                         card.className = 'result-card';
+                        card.dataset.group = Object.keys(plotViews.telecom.groups).find(group => plotViews.telecom.groups[group].includes(k));
                         card.style.gridColumn = '1 / -1';
                         card.innerHTML = '<div class="loading-row">Loading chart…</div><h4>' + xaiEsc(title) + '</h4><p class="plot-takeaway">' + xaiEsc(take[k]) + '</p>';
                         container.appendChild(card);
@@ -699,8 +701,9 @@
                     const tip = document.createElement('div');
                     tip.className = 'xai-notice info';
                     tip.style.gridColumn = '1 / -1';
-                    tip.innerHTML = 'To see why single users went to their server, open <strong>Per-sample explanations</strong>.';
+                    tip.innerHTML = 'To see why single users went to their server, open <strong>Explain prediction</strong>.';
                     container.appendChild(tip);
+                    setupPlotBrowser();
                 })
                 .catch(e => {
                     if (selection === window.currentSelection) showRetry('resultsContainer', friendlyError(e.message), () => loadTelecomOverview(name));

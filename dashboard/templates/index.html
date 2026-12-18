@@ -30,6 +30,25 @@
 
         <!-- Left Sidebar - Uploads -->
         <div class="left-sidebar">
+            <!-- Browse Datasets -->
+            <div class="sidebar-section">
+                <h3 onclick="toggleSection(this)">
+                    <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    Datasets
+                    <svg class="section-toggle" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </h3>
+                <div class="sidebar-content">
+                    <div class="dataset-list" id="datasetList">
+                        <div class="list-empty">Loading datasets…</div>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm btn-block" onclick="refreshDatasets()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Refresh list</button>
+                    <div id="datasetSelectStatus"></div>
+                </div>
+            </div>
             <!-- Data Upload -->
             <div class="sidebar-section">
                 <h3 onclick="toggleSection(this)">
@@ -73,12 +92,13 @@
                         <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                         <line x1="9" y1="3" x2="9" y2="21"></line>
                     </svg>
-                    Data type
+                    Advanced · Data type
                     <svg class="section-toggle" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
                 </h3>
                 <div class="sidebar-content">
+                <p class="field-label">Override automatic detection for the next selection.</p>
                 <div class="segmented" role="radiogroup" aria-label="Data type">
                     <label class="segmented-option"><input type="radio" name="dataType" value="text" id="dataTypeText" checked><span>Text</span></label>
                     <label class="segmented-option"><input type="radio" name="dataType" value="image" id="dataTypeImage"><span>Images</span></label>
@@ -88,44 +108,33 @@
                     <div class="progress-bar" id="dataTypeProgressBar"></div>
                 </div>
             </div>
-            
-            <!-- Browse Datasets -->
-            <div class="sidebar-section">
-                <h3 onclick="toggleSection(this)">
-                    <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                    </svg>
-                    Datasets
-                    <svg class="section-toggle" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg>
-                </h3>
-                <div class="sidebar-content">
-                    <div class="dataset-list" id="datasetList">
-                        <div class="list-empty">Loading datasets…</div>
-                    </div>
-                    <button type="button" class="btn btn-ghost btn-sm btn-block" onclick="refreshDatasets()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Refresh list</button>
-                    <div id="datasetSelectStatus"></div>
-                </div>
-            </div>
         </div>
         
         <!-- Main Content -->
         <div class="main-content">
             <div class="content-header">
                 <div>
-                    <h2>Explainability workspace</h2>
+                    <span id="datasetName" class="dataset-name"></span>
+                    <h2 id="workspaceTitle">Explainability workspace</h2>
                     <p id="contentDescription">Choose a dataset to analyse it, or explain single predictions.</p>
                 </div>
                 <div id="dataTypeIndicator" hidden></div>
             </div>
 
             <nav class="main-tabs" role="tablist" aria-label="Views">
-                <button type="button" id="mainTabBulk" class="main-tab active" role="tab" aria-selected="true" onclick="switchMainTab('bulk')">Dataset analysis</button>
-                <button type="button" id="mainTabPerSample" class="main-tab" role="tab" aria-selected="false" onclick="switchMainTab('persample')">Per-sample explanations</button>
+                <button type="button" id="mainTabBulk" class="main-tab active" role="tab" aria-selected="true" onclick="switchMainTab('bulk')">Overview</button>
+                <button type="button" id="mainTabExplore" class="main-tab" role="tab" aria-selected="false" onclick="switchMainTab('explore')" disabled>Explore data</button>
+                <button type="button" id="mainTabPerSample" class="main-tab" role="tab" aria-selected="false" onclick="switchMainTab('persample')">Explain prediction</button>
             </nav>
 
             <div id="panelBulk">
+            <section id="plotBrowser" hidden>
+                <h3>Explore charts</h3>
+                <p>Choose a topic, then select a chart to inspect it in detail.</p>
+                <div id="plotFilters" role="group" aria-label="Chart topics"></div>
+                <label for="plotPicker" class="field-label">Chart</label>
+                <select id="plotPicker" class="form-control" onchange="updatePlotVisibility()"></select>
+            </section>
             <div class="summary-stats" id="summaryStats" style="display: none;">
                 <div class="section-head">
                     <h3>Dataset summary</h3>
@@ -145,14 +154,15 @@
                 </div>
             </div>
             
+            <button type="button" id="plotCount" hidden onclick="switchMainTab('explore')"></button>
             <div class="results-grid" id="resultsContainer">
                 <div id="welcomeState" class="welcome">
                     <h3>Select a dataset to start</h3>
                     <p>See how AI models reach their decisions, from conventional models (FinBERT, YOLO) to brain-like BCPNN models.</p>
                     <ol class="welcome-steps">
                         <li><span class="step-num">1</span><div><strong>Choose data</strong><span>Pick a dataset in the sidebar, or upload a CSV or an image folder.</span></div></li>
-                        <li><span class="step-num">2</span><div><strong>Review the analysis</strong><span>Overview charts, each with a one-line takeaway.</span></div></li>
-                        <li><span class="step-num">3</span><div><strong>Explain predictions</strong><span>Open <em>Per-sample explanations</em>. The brain-like models need no upload.</span></div></li>
+                        <li><span class="step-num">2</span><div><strong>Review the analysis</strong><span>Review the overview, then choose a chart in Explore data.</span></div></li>
+                        <li><span class="step-num">3</span><div><strong>Explain predictions</strong><span>Open <em>Explain prediction</em> to inspect a single sample.</span></div></li>
                     </ol>
                 </div>
             </div>
