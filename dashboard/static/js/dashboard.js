@@ -148,11 +148,12 @@
         function displayDataStatistics(data) {
             const container = document.getElementById('resultsContainer');
             container.innerHTML = '';
-            updateSummaryStats(data);
+            const uc = detectUseCase().uc;
+            const entries = routePlots(uc, data.images || [], uploadedData?.data_summary?.columns, data.overview_stats);
+            updateSummaryStats({ ...data, images: entries });
             const vizTitles = { overview: 'Data Overview', sentiment_distribution: 'Sentiment Distribution', per_asset_sentiment: 'Per Asset Sentiment', keyword_insights: 'Keyword Insights', word_sentiment_associations: 'Word Sentiment Associations', asset_distribution: 'Asset Distribution', data_quality: 'Data Quality - Text Length Distribution', image_classification: 'Image Classification Distribution', image_grid: 'Sample Images by Class', image_overview: 'Image Data Overview', image_statistics: 'Image Statistics', embedding_visualization: 'Image Embedding Visualization', class_separability: 'Class Separability Analysis', class_similarity_matrix: 'Inter-Class Similarity Matrix (ResNet18)', nearest_neighbors: 'Nearest Neighbors Analysis (ResNet18)', duplicate_detection: 'Duplicate Detection', anomaly_detection: 'Anomaly Detection', dataset_overview: 'Dataset Overview', train_test_distribution: 'Train / Valid / Test Split', objects_per_image: 'Objects per Image' };
-            if (data.images && data.images.length > 0) {
-                data.images.forEach((item, i) => {
-                    if (item.type === 'overview') return;
+            if (entries.length) {
+                entries.forEach(({ group, image: item }, i) => {
                     const slug = String(item.title || item.type || '');
                     const title = vizTitles[item.type] || (slug && !/^[a-z0-9_]+$/.test(slug) ? slug : '')
                         || slug.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()) || `Visualization ${i+1}`;
@@ -160,6 +161,7 @@
                     let imgSrc = item.plot_id ? `/api/plot-image/${item.plot_id}` : (item.image ? `data:image/png;base64,${item.image}` : '');
                     const card = document.createElement('div');
                     card.className = 'result-card';
+                    card.dataset.group = group;
                     const safeTitle = xaiEsc(title);
                     const body = `<h4>${safeTitle}</h4>`
                         + (takeaway ? `<p class="plot-takeaway">${xaiEsc(takeaway)}</p>` : `<p class="plot-takeaway muted">Click the chart to view it full size.</p>`);
