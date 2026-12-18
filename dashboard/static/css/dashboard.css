@@ -599,3 +599,14 @@ table tbody tr:hover td { background: var(--surface-muted); }
     .method-grid.compare .btn-block { grid-row: 4; }
     .method-grid.compare [aria-live] { grid-row: 5; }
 }
+
+/* Keep the two analysis views and the two explanation views paired on phones. */
+.main-tab[hidden], #uc2TrueLabel[hidden] { display: none; }
+.risk-window { margin-bottom: var(--space); color: var(--text-muted); }
+@media (max-width: 720px) {
+    .main-tabs:has(#mainTabRisk:not([hidden])) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .main-tabs:has(#mainTabRisk:not([hidden])) .main-tab { white-space: normal; }
+}

@@ -66,3 +66,14 @@ The browser fixtures use schematic bars and placeholder images to test routing. 
 | start | [before](docs/ui/contextual/before/start-1440.jpg) | [before](docs/ui/contextual/before/start-375.jpg) |
 | telecom | [before](docs/ui/contextual/before/telecom-1440.jpg) | [before](docs/ui/contextual/before/telecom-375.jpg) |
 | vision | [before](docs/ui/contextual/before/vision-1440.jpg) | [before](docs/ui/contextual/before/vision-375.jpg) |
+
+## News tabs baseline · 1c85198
+
+The existing action and endpoint inventories above still apply. News has Overview, Explore data and Explain prediction. The last view combines the article picker, prediction, LIME / occlusion comparison and BCPNN window controls. Reopening the view resets the article and exports again. Other dataset types keep their existing navigation.
+
+| View | Desktop | Phone |
+|---|---|---|
+| News-overview | [1440](docs/ui/contextual/after/News-overview-1440.jpg) | [375](docs/ui/contextual/after/News-overview-375.jpg) |
+| explore | [1440](docs/ui/contextual/after/explore-1440.jpg) | [375](docs/ui/contextual/after/explore-375.jpg) |
+| compare | [1440](docs/ui/contextual/after/compare-1440.jpg) | [375](docs/ui/contextual/after/compare-375.jpg) |
+| risk | [1440](docs/ui/contextual/after/risk-1440.jpg) | [375](docs/ui/contextual/after/risk-375.jpg) |

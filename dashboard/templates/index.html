@@ -125,6 +125,7 @@
                 <button type="button" id="mainTabBulk" class="main-tab active" role="tab" aria-selected="true" onclick="switchMainTab('bulk')">Overview</button>
                 <button type="button" id="mainTabExplore" class="main-tab" role="tab" aria-selected="false" onclick="switchMainTab('explore')" disabled>Explore data</button>
                 <button type="button" id="mainTabPerSample" class="main-tab" role="tab" aria-selected="false" onclick="switchMainTab('persample')">Explain prediction</button>
+                <button type="button" id="mainTabRisk" class="main-tab" role="tab" aria-selected="false" onclick="switchMainTab('risk')" hidden>Explain market risk</button>
             </nav>
 
             <div id="panelBulk">
@@ -167,7 +168,7 @@
                     <ol class="welcome-steps">
                         <li><span class="step-num">1</span><div><strong>Choose data</strong><span>Pick a dataset in the sidebar, or upload a CSV or an image folder.</span></div></li>
                         <li><span class="step-num">2</span><div><strong>Review the analysis</strong><span>Review the overview, then choose a chart in Explore data.</span></div></li>
-                        <li><span class="step-num">3</span><div><strong>Explain predictions</strong><span>Open <em>Explain prediction</em> to inspect a single sample.</span></div></li>
+                        <li><span class="step-num">3</span><div><strong>Explain predictions</strong><span>Choose an explanation tab to inspect a single sample.</span></div></li>
                     </ol>
                 </div>
             </div>
@@ -273,6 +274,7 @@
                         <div id="uc2TextBox" aria-live="polite">Loading article…</div>
                         <div id="uc2TrueLabel"></div>
                     </section>
+                    <div id="sentimentAnalysis">
                     <section class="story-card">
                         <h3><span class="step-num">3</span>FinBERT prediction</h3>
                         <p>Compare the model’s most likely sentiment with the dataset label.</p>
@@ -295,7 +297,7 @@
                         <button class="btn btn-sm" data-method="occlusion" aria-pressed="false" onclick="showMethod('occlusion')">Occlusion</button>
                         <button class="btn btn-sm" data-method="both" aria-pressed="false" onclick="showMethod('both')">Compare methods</button>
                     </div>
-                    <p id="compareHint" hidden>Run both methods on this article. Compare the direction and rank of the words. Each method uses its own scale.</p>
+                    <p id="compareHint" hidden>Run both methods on this article. Compare word direction and rank. LIME varies several words together, while occlusion hides one at a time. Their scores use different scales.</p>
                     <div class="method-grid" id="wordMethods">
                         <section class="story-card" id="limeMethod">
                             <h4>LIME</h4>
@@ -314,9 +316,12 @@
                             <div id="uc2OcclusionResult" aria-live="polite"></div>
                         </section>
                     </div>
-                    <h3 class="story-heading"><span class="step-num">5</span>Market risk · BCPNN</h3>
+                    </div>
+                    <div id="riskAnalysis" hidden>
+                    <h3 class="story-heading"><span class="step-num">3</span>Next-day market risk</h3>
                     <p class="risk-context">This separate model uses market returns for the selected stock and date. It does not measure the headline’s effect on risk.</p>
                     <div id="uc2IntrinsicSlot" class="intrinsic-slot"></div>
+                    </div>
                 </div>
 
                 <!-- ── BCPNN Intrinsic Panel (NERION methods via bxai-backend) ── -->

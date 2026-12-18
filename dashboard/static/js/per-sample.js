@@ -66,20 +66,37 @@
             showXAISubTabs();
         }
 
+        let articleSelection = null;
+        let exportStarted = false;
+
+        function resetExplanationTabs() {
+            const sentiment = detectUseCase().uc === 'sentiment';
+            document.getElementById('mainTabRisk').hidden = !sentiment;
+            document.getElementById('mainTabPerSample').textContent = sentiment ? 'Explain sentiment' : 'Explain prediction';
+            articleSelection = null;
+            sampleRequest++;
+            if (riskOpen()) switchMainTab('bulk');
+        }
+
+        function riskOpen() {
+            return document.getElementById('mainTabRisk').classList.contains('active');
+        }
+
         function switchMainTab(tab) {
+            const explaining = tab === 'persample' || tab === 'risk';
             const bulk = document.getElementById('panelBulk');
             const ps = document.getElementById('panelPerSample');
-            if (bulk) bulk.style.display = tab === 'persample' ? 'none' : 'block';
-            if (ps) ps.style.display = tab === 'persample' ? 'block' : 'none';
+            if (bulk) bulk.style.display = explaining ? 'none' : 'block';
+            if (ps) ps.style.display = explaining ? 'block' : 'none';
             const tb = document.getElementById('mainTabBulk');
             const tp = document.getElementById('mainTabPerSample');
-            [[tb, 'bulk'], [document.getElementById('mainTabExplore'), 'explore'], [tp, 'persample']].forEach(([btn, name]) => {
+            [[tb, 'bulk'], [document.getElementById('mainTabExplore'), 'explore'], [tp, 'persample'], [document.getElementById('mainTabRisk'), 'risk']].forEach(([btn, name]) => {
                 if (!btn) return;
                 btn.classList.toggle('active', tab === name);
                 btn.setAttribute('aria-selected', tab === name ? 'true' : 'false');
             });
             updatePlotVisibility();
-            if (tab === 'persample') {
+            if (explaining) {
                 loadXAIModels();
                 applyUseCaseView();
             }
@@ -164,15 +181,22 @@
 
         function bxInit() {
             if (BX.loaded) return;
+            const key = BX.allowedKey;
+            if (BX.pending === key) return;
+            BX.pending = key;
             const st = document.getElementById('bxStatus');
+            st.textContent = 'Connecting to the explanation service…';
+            document.getElementById('bxControls').style.display = 'none';
+            document.getElementById('bxQuick').replaceChildren();
             fetch('/api/xai/intrinsic/status').then(r => r.json()).then(s => {
+                if (key !== BX.allowedKey) return;
                 BX.status = s;
                 if (!s.configured) {
                     st.innerHTML = '<span class="dot"></span>Not configured. Start the <code>bxai</code> service (<code>docker compose --profile intrinsic up -d bxai</code>) and set <code>BXAI_API_URL=http://bxai:8000</code>.';
                     return;
                 }
                 if (!s.available) {
-                    st.innerHTML = '<span class="dot dot-bad"></span>The intrinsic XAI service is not reachable. Check that the <code>bxai</code> container is running.';
+                    showRetry('bxStatus', 'The BCPNN service is unavailable.', bxInit);
                     return;
                 }
                 const enabled = (s.models || []).filter(m => m.enabled && (!BX.allowed || BX.allowed.includes(m.id)));
@@ -191,7 +215,11 @@
                 if (!enabled.length) st.innerHTML += ' · the model for this use case is not enabled';
                 BX.loaded = true;
                 if (enabled.length) bxLoadMethods();
-            }).catch(() => { st.textContent = 'Could not reach the dashboard API.'; });
+            }).catch(() => {
+                if (key === BX.allowedKey) showRetry('bxStatus', 'Could not reach the dashboard API.', bxInit);
+            }).finally(() => {
+                if (key === BX.pending) BX.pending = null;
+            });
         }
 
         function bxLoadMethods() {
@@ -201,6 +229,7 @@
                 fetch('/api/xai/intrinsic/' + model + '/methods').then(r => r.json()),
                 fetch('/api/xai/intrinsic/' + model + '/showcase').then(r => r.json()).catch(() => [])
             ]).then(([methods, showcase]) => {
+                if (model !== BX.allowedKey) return;
                 BX.methods = Array.isArray(methods) ? methods : [];
                 BX.showcase = Array.isArray(showcase) ? showcase : [];
                 document.getElementById('bxMethod').innerHTML = BX.methods
@@ -328,14 +357,27 @@
             };
             const selection = window.currentSelection;
             const sample = document.getElementById('uc2SampleIdx').value;
+            const quickRisk = model === 'uc2';
+            const riskFields = quickRisk ? [...document.querySelectorAll('#bxVarLink select, #bxVarLink input')] : [];
+            riskFields.forEach(field => field.disabled = true);
+            const riskPicker = document.getElementById('bxVarTicker');
             BX.isCurrent = () => selection === window.currentSelection &&
+                (!quickRisk || riskPicker === document.getElementById('bxVarTicker')) &&
                 (model !== 'uc2' || sample === document.getElementById('uc2SampleIdx').value);
             BX.retry = () => document.getElementById(btn.id)?.click();
             const waiting = method === 'explain_window' ? 'Estimating risk. The first run can take ~45 s. ' : 'Computing… ';
             if (state) state.setAttribute('role', 'status');
             const tick = setInterval(() => say(waiting + Math.round((Date.now() - t0) / 1000) + 's'), 500);
             say(waiting);
-            const done = (msg) => { clearInterval(tick); BX.busy = false; if (btn) btn.disabled = false; say(msg || ''); };
+            const done = (msg) => {
+                clearInterval(tick);
+                BX.busy = false;
+                riskFields.forEach(field => field.disabled = false);
+                if (btn) btn.disabled = false;
+                const ticker = document.getElementById('bxVarTicker');
+                if (ticker) document.getElementById('bxQuickBtn').disabled = !ticker.value;
+                say(msg || '');
+            };
             fetch('/api/xai/intrinsic/' + encodeURIComponent(model) + '/' + encodeURIComponent(method), {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
             }).then(r => r.json().then(j => [r.status, j])).then(([code, j]) => {
@@ -384,11 +426,15 @@
                 '<figure style="margin:0;"><figcaption style="font-size:0.75rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); margin-bottom:4px;">' + bxEsc(name.replace(/_/g, ' ')) + '</figcaption>'
                 + '<a href="' + url + '" target="_blank" rel="noopener"><img src="' + url + '" alt="' + bxEsc(name) + '" style="width:100%; border:1px solid var(--border); border-radius:6px; background:#fff;"></a></figure>').join('');
             const summary = e.summary || {};
+            const windowLabel = summary.ticker && Array.isArray(summary.window)
+                ? '<p class="risk-window"><strong>' + bxEsc(summary.ticker) + '</strong> · ' +
+                    bxEsc(summary.window.join(' – ')) + (summary.forecast_day ? ' · Forecast for ' +
+                    bxEsc(summary.forecast_day) : '') + '</p>' : '';
             const comparison = [summary.var95, summary.var95_no_evidence].every(Number.isFinite)
                 ? '<div class="risk-pair">' + [summary.var95, summary.var95_no_evidence].map((v, i) =>
                     '<div>95% VaR · ' + (i ? 'Without evidence' : 'With evidence') +
                     '<strong>' + (v * 100).toFixed(1) + '%</strong></div>').join('') + '</div>' : '';
-            document.getElementById('bxResult').innerHTML = comparison +
+            document.getElementById('bxResult').innerHTML = windowLabel + comparison +
                 '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:0.8rem;">'
                 + '<span style="padding:2px 8px; border-radius:10px; color:#fff; background:' + srcColor + ';">' + bxEsc(e.source || '') + '</span>'
                 + '<span style="color:var(--text-muted);">' + bxEsc(e.model + ' · ' + e.method) + (e.elapsed_s != null ? ' · ' + Number(e.elapsed_s).toFixed(2) + ' s' : '') + '</span>'
@@ -418,7 +464,13 @@
                 }[tab] || '—');
             }
             if (tab === 'uc1') loadUC1Images();
-            if (tab === 'uc2') loadUC2Samples();
+            if (tab === 'uc2') {
+                document.getElementById('sentimentAnalysis').hidden = riskOpen();
+                document.getElementById('uc2TrueLabel').hidden = riskOpen();
+                document.getElementById('riskAnalysis').hidden = !riskOpen();
+                if (articleSelection !== window.currentSelection) loadUC2Samples();
+                else prepareWordExplanations();
+            }
             if (tab === 'uc3' && !(window.currentSelection && window.currentSelection.kind === 'telecom')) loadUC3Instances();
         }
 
@@ -475,7 +527,7 @@
         const UC_VIEWS = {
             vision:    { panel: 'uc1', title: 'Vision · objects', sub: 'YOLO saliency + brain-like terrain model (BCPNN)', badge: 'YOLO object detector · BCPNN terrain', bx: ['uc1'] },
             digits:    { panel: 'uc1', title: 'Vision · digits', sub: 'Brain-like digit model (BCPNN)', badge: 'BCPNN MNIST digits', bx: ['mnist'] },
-            sentiment: { panel: 'uc2', title: 'Text · sentiment', sub: 'FinBERT occlusion and LIME + brain-like market-risk model (BCPNN)', badge: 'FinBERT sentiment · BCPNN VaR', bx: ['uc2'] },
+            sentiment: { panel: 'uc2', title: 'Headline sentiment', sub: 'Compare how LIME and occlusion explain the same prediction.', badge: 'FinBERT', bx: ['uc2'] },
             telecom:   { panel: 'uc3', title: 'Telecom · allocation', sub: 'Edge user allocation: solution vs. nearest-server and greedy baselines', badge: 'Edge user allocation solver (optimisation)', bx: null },
         };
 
@@ -503,7 +555,10 @@
                     : 'Pick a dataset in the sidebar: image, text/news or telecom.');
                 return;
             }
-            const v = UC_VIEWS[d.uc];
+            const v = riskOpen() ? {
+                ...UC_VIEWS.sentiment, title: 'Market risk', badge: 'BCPNN',
+                sub: 'See how daily returns contribute to the next trading day’s 95% Value-at-Risk.'
+            } : UC_VIEWS[d.uc];
             const ctx = document.getElementById('ucContext');
             ctx.style.display = 'flex';
             document.getElementById('ucContextTitle').textContent = v.title;
@@ -513,7 +568,7 @@
             switchXAITab(v.panel);
             const badge = document.getElementById('xaiModelBadge');
             if (badge) badge.textContent = 'Model: ' + v.badge;
-            if (v.bx) bxMount(v.panel === 'uc1' ? 'uc1IntrinsicSlot' : 'uc2IntrinsicSlot', v.bx);
+            if (v.bx && (v.panel !== 'uc2' || riskOpen())) bxMount(v.panel === 'uc1' ? 'uc1IntrinsicSlot' : 'uc2IntrinsicSlot', v.bx);
             if (d.uc === 'telecom') uc3UseSidebarDataset(window.currentSelection.name);
         }
 
@@ -531,8 +586,8 @@
                 BX.loaded = false;
                 document.getElementById('bxResult').innerHTML = '';
             }
-            bxInit();
-            bxRenderQuick();
+            if (!BX.loaded) bxInit();
+            else if (key !== 'uc2' || !document.getElementById('bxVarLink')) bxRenderQuick();
         }
 
         /** The one-click explanation that ties BCPNN to what is selected in this use case. */
@@ -602,11 +657,12 @@
                 BX_TICKERS.loading = true;
                 fetch('/api/xai/intrinsic/uc2/inputs?limit=500').then(r => r.json()).then(j => {
                     BX_TICKERS.list = (j.items || []).map(i => i.ticker);
+                    BX_TICKERS.first = (j.dates || [])[0] || '';
                     BX_TICKERS.last = (j.dates || [])[1] || '';
                 }).catch(() => {}).finally(() => {
                     BX_TICKERS.loading = false;
                     if (BX_TICKERS.list && BX_TICKERS.list.length) bxUpdateVarLink();
-                    else { const h = document.getElementById('bxVarLink'); if (h) h.innerHTML = '<div class="xai-notice warning">Could not load the stock list from the BCPNN service.</div>'; }
+                    else if (document.getElementById('bxVarLink')) showRetry('bxVarLink', 'Could not load the BCPNN stock list.', bxUpdateVarLink);
                 });
                 return;
             }
@@ -614,23 +670,45 @@
             const s = xaiSamples[idx] || {};
             const asset = String(s.asset || '').toUpperCase().trim();
             const known = asset && BX_TICKERS.list.includes(asset);
-            const opts = BX_TICKERS.list.map(t => '<option' + (t === (known ? asset : 'AAPL') ? ' selected' : '') + '>' + xaiEsc(t) + '</option>').join('');
-            const day = s.date || BX_TICKERS.last || '';
+            const opts = (known ? '' : '<option value="">Choose a stock</option>') +
+                BX_TICKERS.list.map(t => '<option' + (t === asset ? ' selected' : '') + '>' + xaiEsc(t) + '</option>').join('');
+            const { first, last } = BX_TICKERS;
+            const tooLate = last && s.date > last;
+            const tooEarly = first && s.date < first;
+            const day = tooEarly ? '' : tooLate ? last : (s.date || last);
+            let note = '';
+            if (!s.date) note = last
+                ? 'Article date unavailable. The window defaults to the latest market date, ' + last + '.'
+                : 'Article date unavailable. Choose a window end date.';
+            if (tooLate) note = 'Market data ends on ' + last + '. The window uses that date.';
+            if (tooEarly) note = 'Market data starts on ' + first + '. Choose a later date with 252 trading days of history.';
             host.innerHTML = '<div class="story-meta">' + [asset, s.date].filter(Boolean).map(v =>
                 '<span class="chip">' + xaiEsc(v) + '</span>').join('') + '</div><p class="bx-quick-note">'
                 + (known ? 'This headline is about <strong>' + xaiEsc(asset) + '</strong>. ' : (asset ? '<strong>' + xaiEsc(asset) + '</strong> is not among the model\'s ' + BX_TICKERS.list.length + ' stocks; pick one. ' : 'Pick a stock. '))
-                + 'BCPNN uses 252 trading days of returns to estimate next-day 95% VaR. Each day contributes to the estimate.</p>'
+                + 'BCPNN uses 252 trading days of returns to estimate next-day 95% VaR. The window ends on or before the chosen date.</p>'
                 + '<div class="bx-quick-row"><div><label class="field-label" for="bxVarTicker">Stock</label><select id="bxVarTicker" class="form-control">' + opts + '</select></div>'
                 + '<div><label class="field-label" for="bxVarEnd">Window ends</label><input type="date" id="bxVarEnd" class="form-control" value="' + xaiEsc(day) + '"' + (BX_TICKERS.last ? ' max="' + xaiEsc(BX_TICKERS.last) + '"' : '') + '></div>'
                 + '<button class="btn btn-primary" id="bxQuickBtn" onclick="runVarWindow()">Explain market risk</button><span id="bxQuickState" class="bx-quick-state"></span></div>'
-                + (s.date && BX_TICKERS.last && s.date > BX_TICKERS.last ? '<p class="bx-quick-note">Prices in the model end on ' + xaiEsc(BX_TICKERS.last) + ', so the last available window is used.</p>' : '');
+                + (note ? '<p class="xai-notice warning">' + xaiEsc(note) + '</p>' : '');
+            const ticker = document.getElementById('bxVarTicker');
+            const end = document.getElementById('bxVarEnd');
+            end.min = BX_TICKERS.first;
+            end.required = true;
+            const update = () => {
+                document.getElementById('bxResult').replaceChildren();
+                document.getElementById('bxQuickBtn').disabled = !ticker.value || BX.busy;
+            };
+            ticker.onchange = end.oninput = update;
+            update();
         }
 
         function runVarWindow() {
             const tsel = document.getElementById('bxVarTicker');
             const ticker = tsel && tsel.value;
             if (!ticker) { toast('Pick a stock first.', 'warning'); return; }
-            const end = document.getElementById('bxVarEnd').value;
+            const date = document.getElementById('bxVarEnd');
+            if (!date.reportValidity()) return;
+            const end = date.value;
             const input = { ticker: ticker };
             if (end) input.end = end;
             const [btn, st] = bxQuickTarget();
@@ -863,6 +941,8 @@
 
         let sampleRequest = 0;
         function loadUC2Samples() {
+            articleSelection = window.currentSelection;
+            exportStarted = false;
             const request = ++sampleRequest;
             xaiTextRef = '';
             xaiSamples = [];
@@ -890,7 +970,7 @@
                     document.getElementById('uc2SampleIdx').max = maxIdx;
                     if (xaiSamples.length > 0) {
                         loadUC2Sample(0);
-                        exportForXAI();
+                        prepareWordExplanations();
                     } else {
                         document.getElementById('uc2TextBox').textContent = 'No text samples found in this dataset.';
                     }
@@ -900,7 +980,13 @@
                 });
         }
 
+        function prepareWordExplanations() {
+            if (document.getElementById('mainTabPerSample').classList.contains('active') &&
+                xaiSamples.length && !exportStarted) exportForXAI();
+        }
+
         function exportForXAI() {
+            exportStarted = true;
             const request = sampleRequest;
             const state = document.getElementById('exportState');
             state.innerHTML = '<span class="spinner spinner-inline"></span>Preparing the CSV for word explanations…';

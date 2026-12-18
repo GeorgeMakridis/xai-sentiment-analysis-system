@@ -132,6 +132,7 @@
         // Reuse the same chart nodes when browsing. Changing a category must
         // never rerun analysis or generate a second set of stored plots.
         function resetWorkspace() {
+            resetExplanationTabs();
             document.getElementById('workspaceTitle').textContent =
                 plotViews[detectUseCase().uc]?.title || 'Dataset analysis';
             document.getElementById('datasetName').textContent = window.currentSelection.name;
