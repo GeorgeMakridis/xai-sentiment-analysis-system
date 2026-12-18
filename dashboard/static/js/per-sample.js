@@ -847,11 +847,28 @@
         }
 
         // ── UC2 ──
+        function showMethod(method) {
+            for (const button of document.querySelectorAll('#methodSwitch button')) {
+                button.setAttribute('aria-pressed', button.dataset.method === method);
+            }
+            document.getElementById('limeMethod').hidden = method === 'occlusion';
+            document.getElementById('occlusionMethod').hidden = method === 'lime';
+            document.getElementById('compareHint').hidden = method !== 'both';
+            document.getElementById('wordMethods').classList.toggle('compare', method === 'both');
+        }
+
+        function stepArticle(delta) {
+            loadUC2Sample(Number(document.getElementById('uc2SampleIdx').value) + delta);
+        }
+
         let sampleRequest = 0;
         function loadUC2Samples() {
             const request = ++sampleRequest;
             xaiTextRef = '';
             xaiSamples = [];
+            const picker = document.getElementById('articlePicker');
+            picker.disabled = true;
+            picker.replaceChildren();
             loadUC2Sample(0);
             for (const id of ['uc2Meta', 'uc2TrueLabel', 'exportState']) document.getElementById(id).replaceChildren();
             document.getElementById('uc2TextBox').innerHTML = '<span class="spinner spinner-inline"></span>Loading articles…';
@@ -861,6 +878,13 @@
                     if (request !== sampleRequest) return;
                     if (data.error) throw new Error(data.error);
                     xaiSamples = data.samples || [];
+                    const choices = xaiSamples.map((sample, index) => {
+                        const excerpt = String(sample.text || '').trim().replace(/\s+/g, ' ');
+                        const title = excerpt.length > 84 ? excerpt.slice(0, 84) + '…' : excerpt;
+                        return new Option([index + 1, sample.asset, sample.date, title || '(empty)'].filter(Boolean).join(' · '), index);
+                    });
+                    picker.replaceChildren(...choices);
+                    picker.disabled = !choices.length;
                     var maxIdx = Math.max(0, xaiSamples.length - 1);
                     document.getElementById('uc2MaxLabel').textContent = maxIdx;
                     document.getElementById('uc2SampleIdx').max = maxIdx;
@@ -893,6 +917,11 @@
 
         function loadUC2Sample(idx) {
             idx = Math.max(0, Math.min(parseInt(idx) || 0, Math.max(0, xaiSamples.length - 1)));
+            const count = xaiSamples.length;
+            document.getElementById('articlePicker').value = String(idx);
+            document.getElementById('articlePrevious').disabled = idx === 0;
+            document.getElementById('articleNext').disabled = idx >= count - 1;
+            document.getElementById('articleCount').textContent = count ? (idx + 1) + ' of ' + count : '';
             document.getElementById('uc2IdxInput').value = idx;
             document.getElementById('uc2IdxInput').max = Math.max(0, xaiSamples.length - 1);
             document.getElementById('uc2SampleIdx').value = idx;

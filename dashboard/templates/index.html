@@ -248,9 +248,19 @@
                 <!-- ── UC2 Panel ── -->
                 <div id="panelUC2" style="display:none;">
                     <section class="story-card">
-                        <h3><span class="step-num">1</span><label for="uc2SampleIdx">Choose a sample</label></h3>
-                        <input type="range" id="uc2SampleIdx" min="0" max="19" value="0" oninput="loadUC2Sample(this.value)" style="width:100%;">
-                            <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted);"><span>0</span><label style="display:flex; align-items:center; gap:6px;">Sample <input type="number" id="uc2IdxInput" class="form-control" min="0" value="0" style="width:80px; padding:2px 6px;" onchange="loadUC2Sample(this.value)"></label><span id="uc2MaxLabel">19</span></div>
+                        <h3><span class="step-num">1</span><label for="articlePicker">Choose an article</label></h3>
+                        <select class="form-control" id="articlePicker" onchange="loadUC2Sample(this.value)" disabled></select>
+                        <div class="sample-controls">
+                            <button class="btn btn-secondary" id="articlePrevious" onclick="stepArticle(-1)" disabled>← Previous</button>
+                            <span id="articleCount" role="status"></span>
+                            <button class="btn btn-secondary" id="articleNext" onclick="stepArticle(1)" disabled>Next →</button>
+                        </div>
+                        <div class="sample-index">
+                            <label for="uc2IdxInput">Index</label>
+                            <input type="number" id="uc2IdxInput" class="form-control" min="0" value="0" onchange="loadUC2Sample(this.value)">
+                            <input type="range" aria-label="Article index" id="uc2SampleIdx" min="0" max="19" value="0" oninput="loadUC2Sample(this.value)">
+                            <span id="uc2MaxLabel">19</span>
+                        </div>
                     </section>
                     <section class="story-card">
                         <h3><span class="step-num">2</span>Article</h3>
@@ -275,14 +285,14 @@
                     </section>
                     <h3 class="story-heading"><span class="step-num">4</span>Which words mattered?</h3>
                     <div id="exportState" role="status"></div>
-                    <div class="method-grid">
-                        <section class="story-card">
-                            <h4>Occlusion</h4>
-                            <p>Hide one word at a time to see how much the prediction changes.</p>
-                            <button onclick="runUC2Occlusion()" class="btn btn-secondary btn-block">Run occlusion</button>
-                            <div id="uc2OcclusionResult" aria-live="polite"></div>
-                        </section>
-                        <section class="story-card">
+                    <div id="methodSwitch" role="group" aria-label="Explanation method">
+                        <button class="btn btn-sm" data-method="lime" aria-pressed="true" onclick="showMethod('lime')">LIME</button>
+                        <button class="btn btn-sm" data-method="occlusion" aria-pressed="false" onclick="showMethod('occlusion')">Occlusion</button>
+                        <button class="btn btn-sm" data-method="both" aria-pressed="false" onclick="showMethod('both')">Compare methods</button>
+                    </div>
+                    <p id="compareHint" hidden>Run both methods on this article. Compare the direction and rank of the words. Each method uses its own scale.</p>
+                    <div class="method-grid" id="wordMethods">
+                        <section class="story-card" id="limeMethod">
                             <h4>LIME</h4>
                             <p>Compare variations of the article to estimate each word’s influence on this prediction.</p>
                             <div style="display:flex; gap:8px; margin-bottom:6px;">
@@ -292,8 +302,15 @@
                             <button onclick="runUC2Lime()" class="btn btn-secondary btn-block">Run LIME</button>
                             <div id="uc2LimeResult" aria-live="polite"></div>
                         </section>
+                        <section class="story-card" id="occlusionMethod" hidden>
+                            <h4>Occlusion</h4>
+                            <p>Hide one word at a time to see how much the prediction changes.</p>
+                            <button onclick="runUC2Occlusion()" class="btn btn-secondary btn-block">Run occlusion</button>
+                            <div id="uc2OcclusionResult" aria-live="polite"></div>
+                        </section>
                     </div>
-                    <h3 class="story-heading"><span class="step-num">5</span>Market risk for this asset</h3>
+                    <h3 class="story-heading"><span class="step-num">5</span>Market risk · BCPNN</h3>
+                    <p class="risk-context">This separate model uses market returns for the selected stock and date. It does not measure the headline’s effect on risk.</p>
                     <div id="uc2IntrinsicSlot" class="intrinsic-slot"></div>
                 </div>
 
